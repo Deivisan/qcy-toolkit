@@ -54,7 +54,34 @@ as duas precisam ser lidas:
 | RCSP `GET 0x23` | `23 01 00` (duas leituras) | LDAC **desligado** no fone |
 | RCSP `GET 0x24` | `24 01 01` (duas leituras) | multiponto **ligado** |
 | `HKLM\...\Services\AltA2DP\Parameters\Devices\Capability\<mac>` | `Codec=3`, `Ldac*` todos `0` | o driver vê **SBC+AAC**; LDAC nem é oferecido |
-| `...\Devices\Current\<mac>` | `Codec=2`, `Bitrate=144000`, `Opened=1`, `Error=0`, `ScoActive=0` | tocando **AAC 144 kbps**, sem erro, microfone fechado |
+| `...\Devices\Current\<mac>` | `Codec=2`, `Bitrate=159000`, `Opened=1`, `Error=0`, `ScoActive=0` | tocando **AAC ~159 kbps**, sem erro, microfone fechado |
+
+### O AAC já está no teto do próprio fone
+
+O `Capability` do dispositivo oferece `AacBitrate=158720` e `AacPeakBitrate=160500`;
+o `Current` negocia `AacBitrate=158720` e transmite `159000`. **Não há para onde
+subir em AAC** - o limite é do firmware do fone, não do driver.
+
+Amostragem de 90 s com áudio tocando (`Current` lido a cada 5 s):
+
+```
+21:32:14 codec=2 bitrate=159000 opened=1 err=0 sco=0
+21:32:19 codec=2 bitrate=158625 opened=1 err=0 sco=0
+...  (oscila só entre 158625 e 159000, sempre opened=1, err=0)
+21:33:40 codec=2 bitrate=159000 opened=1 err=0 sco=0
+```
+
+Nenhuma queda de stream e nenhum erro nesse intervalo. Ou seja: corte
+intermitente nesse cenário **não** vem de bitrate alto - 159 kbps é baixo para
+A2DP e o stream estava estável.
+
+### O que sobra para melhorar
+
+| Caminho | Ganho | Custo |
+|---|---|---|
+| LDAC (`0x23=1`) | 330/660/990 kbps | fone reinicia, A2DP cai, e o fabricante do dongle BARROT declara limite de <200 kbps |
+| AAC em 48 kHz em vez de 44,1 kHz | elimina o reamostramento (o Windows mixa em 48 kHz/16 bits) | depende do driver honrar `Next\AacSamplingFrequency`; exige reconectar |
+| Trocar o dongle | resolve o teto de banda | hardware |
 
 Consequência prática: com `0x23=0` o LDAC não entra no A2DP, então não existe
 motivo para o driver ficar preso em `Error=1`. Se algum dia ligarem LDAC, o fone
