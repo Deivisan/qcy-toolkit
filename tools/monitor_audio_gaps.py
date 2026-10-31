@@ -1,18 +1,27 @@
-"""Monitor de mudez no audio: mede o pico real do endpoint A2DP do fone.
+"""Monitor de mudez no audio: separa problema da FONTE do problema do ENDPOINT.
 
 Por que existe: o driver Alternative A2DP nao expoe contador de falha de radio.
 `Opened`, `Error` e `Bitrate` podem ficar perfeitos enquanto o fone engasga.
-Este script le o medidor de pico (IAudioMeterInformation) do endpoint a cada
-~50 ms e registra buracos de silencio, para separar duas causas:
 
-* pico cai a zero -> o Windows parou de entregar audio (player/driver/mixagem);
-* pico continua alto -> o Windows entregou, a perda e depois dele (radio/dongle).
+O script mede dois medidores de pico ao mesmo tempo:
 
-Requer: pycaw, comtypes (nao estao no requirements do app; sao ferramenta de dev).
+* **endpoint A2DP** (`IAudioMeterInformation` do dispositivo) - o que o Windows
+  entrega ao driver do fone;
+* **sessao de origem** (ex.: chrome.exe) - o que o player entrega ao Windows.
+
+Assim cada buraco de silencio ganha um veredito:
+
+| endpoint | sessao | veredito |
+|---|---|---|
+| 0 | 0 | `FONTE`: o player/pagina parou de produzir audio |
+| 0 | >0 | `ENDPOINT`: o Windows tinha audio e ele morreu no driver/radio |
+| >0 | - | sem buraco |
+
+Requer: pycaw, comtypes (ferramenta de dev, nao e dependencia do app).
 
 Uso:
-    python tools/monitor_audio_gaps.py --minutes 10
-    python tools/monitor_audio_gaps.py --minutes 10 --endpoint "QCY" --log gaps.log
+    python tools/monitor_audio_gaps.py --minutes 10 --session chrome.exe
+    python tools/monitor_audio_gaps.py --minutes 10 --endpoint QCY --log gaps.log
 """
 import argparse
 import time
@@ -54,6 +63,24 @@ def pick_endpoint(needle: str, prefer: str = "ouvido"):
     return (candidates[0] if candidates else (None, ""))
 
 
+def session_meter(proc_name: str):
+    """Medidor de pico da sessao de audio do processo, ou None."""
+    for s in AudioUtilities.GetAllSessions():
+        p = s.Process
+        if p is None:
+            continue
+        try:
+            if p.name().lower() != proc_name.lower():
+                continue
+        except Exception:
+            continue
+        try:
+            return s._ctl.QueryInterface(IAudioMeterInformation)
+        except Exception:
+            return None
+    return None
+
+
 def state_of(dev) -> str:
     try:
         return str(dev.state).split(".")[-1]
@@ -65,6 +92,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--minutes", type=float, default=10.0)
     ap.add_argument("--endpoint", default="QCY")
+    ap.add_argument("--session", default="", help="processo de origem, ex: chrome.exe")
     ap.add_argument("--log", default="")
     args = ap.parse_args()
 
@@ -84,14 +112,17 @@ def main() -> None:
     log(f"endpoint A2DP: {label} (state={state_of(dev)})")
 
     hfp, hfp_label = pick_endpoint(args.endpoint, prefer="Headset")
-    log(f"endpoint HFP : {hfp_label or '(nao encontrado)'} (state={state_of(hfp) if hfp else '?'})")
+    log(f"endpoint HFP : {hfp_label or '(nao encontrado)'}")
 
     try:
         meter = dev._dev.Activate(IAudioMeterInformation._iid_, CLSCTX_ALL, None)
         meter = meter.QueryInterface(IAudioMeterInformation)
     except Exception as exc:
-        log(f"ERRO ao abrir medidor: {exc}")
+        log(f"ERRO ao abrir medidor do endpoint: {exc}")
         return
+
+    src = session_meter(args.session) if args.session else None
+    log(f"sessao origem: {args.session or '(nao monitorada)'} -> {'ok' if src else 'ausente'}")
 
     end = datetime.now() + timedelta(minutes=args.minutes)
     log(f"=== monitorando pico a cada {int(SAMPLE_S * 1000)} ms por {args.minutes:g} min ===")
@@ -99,18 +130,33 @@ def main() -> None:
     gaps = []
     in_gap = False
     gap_start = 0.0
-    last_active_peak = 0.0
+    gap_src_max = 0.0
     last_state = state_of(dev)
     last_hfp_state = state_of(hfp) if hfp else "?"
     n_samples = 0
     active_samples = 0
     heartbeat = time.time()
+    src_misses = 0
 
     while datetime.now() < end:
         try:
             peak = meter.GetPeakValue()
         except Exception:
             peak = 0.0
+
+        if args.session and src is None:
+            src = session_meter(args.session)
+            if src is not None:
+                log("sessao de origem reapareceu")
+
+        src_peak = 0.0
+        if src is not None:
+            try:
+                src_peak = src.GetPeakValue()
+            except Exception:
+                src = None
+                src_misses += 1
+
         now = time.time()
         n_samples += 1
 
@@ -126,29 +172,45 @@ def main() -> None:
 
         if peak >= PEAK_FLOOR:
             active_samples += 1
-            last_active_peak = peak
             if in_gap:
                 dur = now - gap_start
                 if GAP_MIN_S <= dur <= GAP_MAX_S:
-                    gaps.append((gap_start, dur, last_active_peak))
-                    log(f"BURACO de {dur * 1000:.0f} ms (audio voltou)")
+                    if args.session and gap_src_max >= PEAK_FLOOR:
+                        verdict = "ENDPOINT (windows entregou, morreu no driver/radio)"
+                    elif args.session:
+                        verdict = "FONTE (player parou de produzir)"
+                    else:
+                        verdict = "?"
+                    gaps.append((gap_start, dur, verdict))
+                    log(f"BURACO {dur * 1000:.0f} ms  origem={gap_src_max:.2f}  {verdict}")
                 in_gap = False
         else:
             if not in_gap:
                 in_gap = True
                 gap_start = now
+                gap_src_max = 0.0
+            if src_peak > gap_src_max:
+                gap_src_max = src_peak
 
         if now - heartbeat >= 30:
-            log(f"ok pico={peak:.3f} endpoint={last_state} hfp={last_hfp_state} buracos={len(gaps)}")
+            log(f"ok pico={peak:.3f} origem={src_peak:.3f} endpoint={last_state} "
+                f"hfp={last_hfp_state} buracos={len(gaps)}")
             heartbeat = now
 
         time.sleep(SAMPLE_S)
 
     log("=== fim ===")
-    log(f"amostras={n_samples} com audio={active_samples} ({100.0 * active_samples / max(n_samples, 1):.1f}%)")
+    log(f"amostras={n_samples} com audio={active_samples} "
+        f"({100.0 * active_samples / max(n_samples, 1):.1f}%)")
     log(f"buracos de silencio detectados: {len(gaps)}")
-    for start, dur, _ in gaps:
-        log(f"  {datetime.fromtimestamp(start):%H:%M:%S.%f}"[:-3] + f"  {dur * 1000:.0f} ms")
+    endpoint_side = sum(1 for _, _, v in gaps if v.startswith("ENDPOINT"))
+    source_side = sum(1 for _, _, v in gaps if v.startswith("FONTE"))
+    log(f"  veredito ENDPOINT (driver/radio): {endpoint_side}")
+    log(f"  veredito FONTE (player/pagina):   {source_side}")
+    for start, dur, verdict in gaps:
+        log(f"  {datetime.fromtimestamp(start):%H:%M:%S.%f}"[:-3] + f"  {dur * 1000:.0f} ms  {verdict}")
+    if src_misses:
+        log(f"  avisos: sessao perdida {src_misses}x")
     if out:
         out.close()
 
