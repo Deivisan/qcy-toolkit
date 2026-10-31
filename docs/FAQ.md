@@ -43,6 +43,31 @@ Maximize a janela ou use a rolagem vertical. O layout suporta janelas menores,
 mas a beta foi otimizada para escalas comuns do Windows (100%–150%). Informe a
 resolução e a escala do Windows no relato.
 
+## O LED fica vermelho fixo e os botões param de responder
+
+Segundo o manual oficial da QCY, **LED vermelho fixo = carregando** e **branco
+fixo = carga completa**. Vermelho fixo **sem** carregador, junto com os botões
+físicos (volume/ANC) mortos, é o controlador do fone travado - não é
+configuração que o aplicativo tenha gravado.
+
+O que fazer, nesta ordem:
+
+1. Segure o botão multifunção por 10 s (reinício forçado).
+2. Se não voltar, conecte o cabo USB-C por alguns segundos e desconecte. Nesta
+   unidade foi o que destravou.
+3. No carregador, se o LED não mudar para branco em cerca de 5 min, é o estado
+   de proteção de bateria: deixe carregar mais tempo com fonte de 5 V.
+
+O aplicativo **não** controla o LED no H3S: as leituras `0x12`, `0x35` e `0x36`
+dão timeout neste firmware, então qualquer escrita de LED seria "às cegas".
+
+## Como forçar a redefinição de fábrica
+
+Método oficial da QCY, sem depender do aplicativo: com o fone **ligado**, segure
+**VOL+ e VOL- ao mesmo tempo por 10 s**, até o LED piscar vermelho 3 vezes. O
+fone reinicia, apaga o pareamento e volta aos padrões de fábrica. Depois disso,
+pareie de novo como na primeira vez.
+
 ## O Windows exibe o Microsoft Defender SmartScreen
 
 O executável beta não possui assinatura digital. Baixe-o somente da página de

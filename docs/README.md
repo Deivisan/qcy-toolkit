@@ -16,6 +16,7 @@ protocolo BLE.
 - [O que o firmware responde](PROTOCOLO-LEITURAS.md)
 - [BLE e conexão no Windows](BLUETOOTH-WINDOWS.md)
 - [Mapeamento dos botões físicos](BOTOES.md)
+- [Travamento: LED vermelho fixo e botões mortos](FALHA-TRAVAMENTO.md)
 - [Auditoria de comandos destrutivos](COMANDOS-DESTRUTIVOS.md)
 - [Servidor MCP opcional e endereço BLE](MCP-SERVER.md)
 - [Código e testes](../tests/)
