@@ -19,6 +19,7 @@ protocolo BLE.
 - [Travamento: LED vermelho fixo e botões mortos](FALHA-TRAVAMENTO.md)
 - [Auditoria de comandos destrutivos](COMANDOS-DESTRUTIVOS.md)
 - [Servidor MCP opcional e endereço BLE](MCP-SERVER.md)
+- [Monitor de cortes no A2DP](../tools/monitor_a2dp.ps1) (`pwsh -File tools/monitor_a2dp.ps1 -Minutes 10`)
 - [Código e testes](../tests/)
 
 ## Capturas de tela
