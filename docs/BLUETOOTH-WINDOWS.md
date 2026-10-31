@@ -44,6 +44,26 @@ Em 30/10/2026, com o H3S fora do scan BLE:
 - leitura de bateria: `90%`;
 - desconexão explícita: cliente desconectado.
 
+## Qual codec está tocando de verdade (30/10/2026)
+
+O flag de LDAC no fone e o codec negociado pelo Windows são coisas separadas, e
+as duas precisam ser lidas:
+
+| Fonte | Leitura | Significado |
+|---|---|---|
+| RCSP `GET 0x23` | `23 01 00` (duas leituras) | LDAC **desligado** no fone |
+| RCSP `GET 0x24` | `24 01 01` (duas leituras) | multiponto **ligado** |
+| `HKLM\...\Services\AltA2DP\Parameters\Devices\Capability\<mac>` | `Codec=3`, `Ldac*` todos `0` | o driver vê **SBC+AAC**; LDAC nem é oferecido |
+| `...\Devices\Current\<mac>` | `Codec=2`, `Bitrate=144000`, `Opened=1`, `Error=0`, `ScoActive=0` | tocando **AAC 144 kbps**, sem erro, microfone fechado |
+
+Consequência prática: com `0x23=0` o LDAC não entra no A2DP, então não existe
+motivo para o driver ficar preso em `Error=1`. Se algum dia ligarem LDAC, o fone
+reinicia e o A2DP cai - é o cenário descrito em
+[COMANDOS-DESTRUTIVOS.md](COMANDOS-DESTRUTIVOS.md).
+
+Atenção ao MAC: a chave do driver usa o endereço **clássico**, que não é o mesmo
+endereço GATT BLE usado pelo app (nesta unidade os dois diferem).
+
 ## Limites de feedback
 
 O firmware H3S pode ecoar comandos ANC inválidos em `GET 0x17`; esse eco não é
