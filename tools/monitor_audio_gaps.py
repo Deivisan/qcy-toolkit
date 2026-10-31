@@ -37,7 +37,8 @@ from pycaw.pycaw import AudioUtilities  # noqa: E402
 SAMPLE_S = 0.05
 GAP_MIN_S = 0.15          # silencio menor que isso e ruido de medicao
 GAP_MAX_S = 8.0           # acima disso provavelmente e pausa do usuario
-PEAK_FLOOR = 0.01         # abaixo disso consideramos silencio
+PEAK_FLOOR = 0.01         # abaixo disso consideramos silencio no endpoint
+AUDIBLE = 0.15            # acima disso a origem estava realmente produzindo som
 
 
 class IAudioMeterInformation(IUnknown):
@@ -175,12 +176,14 @@ def main() -> None:
             if in_gap:
                 dur = now - gap_start
                 if GAP_MIN_S <= dur <= GAP_MAX_S:
-                    if args.session and gap_src_max >= PEAK_FLOOR:
+                    if not args.session:
+                        verdict = "?"
+                    elif gap_src_max >= AUDIBLE:
                         verdict = "ENDPOINT (windows entregou, morreu no driver/radio)"
-                    elif args.session:
+                    elif gap_src_max < PEAK_FLOOR:
                         verdict = "FONTE (player parou de produzir)"
                     else:
-                        verdict = "?"
+                        verdict = f"INDETERMINADO (origem fraca {gap_src_max:.2f})"
                     gaps.append((gap_start, dur, verdict))
                     log(f"BURACO {dur * 1000:.0f} ms  origem={gap_src_max:.2f}  {verdict}")
                 in_gap = False
@@ -205,8 +208,10 @@ def main() -> None:
     log(f"buracos de silencio detectados: {len(gaps)}")
     endpoint_side = sum(1 for _, _, v in gaps if v.startswith("ENDPOINT"))
     source_side = sum(1 for _, _, v in gaps if v.startswith("FONTE"))
+    undecided = sum(1 for _, _, v in gaps if v.startswith("INDETERMINADO"))
     log(f"  veredito ENDPOINT (driver/radio): {endpoint_side}")
     log(f"  veredito FONTE (player/pagina):   {source_side}")
+    log(f"  veredito INDETERMINADO:           {undecided}")
     for start, dur, verdict in gaps:
         log(f"  {datetime.fromtimestamp(start):%H:%M:%S.%f}"[:-3] + f"  {dur * 1000:.0f} ms  {verdict}")
     if src_misses:
