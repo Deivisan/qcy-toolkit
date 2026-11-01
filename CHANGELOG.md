@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## Não lançado
+
+- `docs/CODECS-WINDOWS.md`: por que LDAC é pago no Windows, os três limites reais
+  deste hardware (AAC 160k do fone, dongle BARROT <200 kbps) e as opções grátis.
+- Diagnosticado o áudio mudo de 01/11/2026: **Alternative A2DP Driver 1.8.3.1 com
+  trial expirado** deixa `Opened=1`, `Error=0`, bitrate normal e nenhum som.
+- `tools/audio_doctor.py`: triagem em um comando (driver, endpoint, pico).
+- `tools/monitor_audio_gaps.py`: `pick_endpoint` passa a ignorar endpoints
+  `NotPresent` — antes media o morto e acusava `FONTE` falso.
+
 ## 0.1.1-beta — 2026-10-30
 
 - README reorganizado para usuários e desenvolvedores, com atalhos, limitações,

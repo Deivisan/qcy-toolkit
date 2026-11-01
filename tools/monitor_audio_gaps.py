@@ -48,16 +48,32 @@ class IAudioMeterInformation(IUnknown):
     ]
 
 
-def pick_endpoint(needle: str, prefer: str = "ouvido"):
-    """Retorna (AudioDevice, label). Prefere o endpoint A2DP ao HFP."""
+def _is_active(dev) -> bool:
+    try:
+        return str(dev.state).split(".")[-1] == "Active"
+    except Exception:
+        return False
+
+
+def pick_endpoint(needle: str, prefer: str = "ouvido", only_active: bool = True):
+    """Retorna (AudioDevice, label). Prefere o endpoint A2DP ao HFP.
+
+    Só considera endpoints **ativos** por padrão. O MMDevices mantém o mesmo
+    nome em endpoints mortos: depois de remover o Alternative A2DP Driver
+    sobraram dois "Fones de ouvido (QCY H3S)", um deles `NotPresent`. Medir o
+    morto devolve 0 para sempre e o veredito vira `FONTE` falso.
+    """
     candidates = []
     for d in AudioUtilities.GetAllDevices():
         try:
             name = d.FriendlyName or ""
         except Exception:
             continue
-        if needle.lower() in name.lower():
-            candidates.append((d, name))
+        if needle.lower() not in name.lower():
+            continue
+        if only_active and not _is_active(d):
+            continue
+        candidates.append((d, name))
     for d, name in candidates:
         if prefer.lower() in name.lower():
             return d, name

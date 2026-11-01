@@ -1,5 +1,13 @@
 # BLE no Windows: conexão já conhecida e estado do fone
 
+> **Atualização de 01/11/2026:** as medições de codec/bitrate deste documento
+> foram feitas com o **Alternative A2DP Driver 1.8.3.1** (Luculent), que foi
+> **removido** da máquina. O trial expirou e o sintoma foi áudio mudo com
+> `Opened=1`, `Error=0` e bitrate normal — ver
+> [CODECS-WINDOWS.md](CODECS-WINDOWS.md). Hoje o A2DP é o driver da Microsoft
+> (SBC/AAC); as chaves `AltA2DP\Parameters\Devices\Current` são históricas.
+
+
 ## O problema reproduzido
 
 O H3S já foi conectado com sucesso a um endereço BLE previamente identificado,

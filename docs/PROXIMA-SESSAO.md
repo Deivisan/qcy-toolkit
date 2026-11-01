@@ -1,5 +1,10 @@
 # Início da próxima sessão
 
+> **Atualização de 01/11/2026:** o driver Alternative A2DP 1.8.3.1 foi removido
+> (trial expirado ⇒ áudio mudo sem erro visível). O A2DP agora é o stack da
+> Microsoft. Tudo neste documento que fala de `AltA2DP`/codec AAC 159k é
+> histórico — ver [CODECS-WINDOWS.md](CODECS-WINDOWS.md).
+
 Documento de retomada. Escrito no fim da sessão de **30/10/2026**, depois de
 capturar e medir os cortes de áudio. Leia este arquivo primeiro, depois
 [AUDIO-CORTES.md](AUDIO-CORTES.md).

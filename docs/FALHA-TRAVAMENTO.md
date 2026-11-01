@@ -78,3 +78,42 @@ transitório do firmware**, não corrupção.
 - Um cliente BLE por vez.
 - Se o fone parar de responder, **não** conclua "brick": tente o ciclo de USB
   antes de qualquer reset de fábrica, porque o reset apaga o pareamento.
+
+## 01/11/2026 — "fone mudo" que não era o fone
+
+Episódio novo, mesma cara de travamento: microfone funcionando, Chrome com
+sessão ativa, **nada** saindo no ouvido, botões reclamando e "às vezes parece
+apagado". Nada disso era o firmware.
+
+O que a medição mostrou antes de qualquer comando no fone:
+
+| Camada | Leitura | Conclusão |
+|---|---|---|
+| Sessão do Chrome | rota no endpoint do fone, volume 1.0, mute 0 | player ok |
+| Endpoint A2DP | pico 0.32 com o YouTube tocando | Windows entregando |
+| Driver `AltA2DP\...\Current` | `Codec=2`, `Bitrate=158625`, `Opened=1`, `Error=0` | "tudo verde" |
+| Saída audível | nenhuma | o problema estava **abaixo** do Windows |
+
+Causa: **Alternative A2DP Driver 1.8.3.1 (Luculent) com trial expirado**. Ele
+mantém o stream aberto, reporta bitrate e simplesmente para de passar áudio —
+sem erro, sem evento, sem log. Removido o pacote (voltou o driver da Microsoft),
+o som voltou na hora. Detalhes em [CODECS-WINDOWS.md](CODECS-WINDOWS.md).
+
+Ordem de triagem que passou a valer (e que o `tools/audio_doctor.py` executa):
+
+1. driver alternativo instalado? (`Get-Service AltA2DP`, `pnputil /enum-drivers`)
+2. existe endpoint **ativo** com o nome do fone? qual é o padrão?
+3. pico no endpoint durante um tom — se > 0.15, o PC está entregando;
+   o problema é do fone.
+4. só então ir para firmware (LED, botões, reset).
+
+Duas correções de método que vieram desse dia:
+
+- `play_tone` com `tone_id=1` **não foi audível** nesta unidade nem depois da
+  troca de driver. Não use esse tom como prova isolada de "saída morta"; use o
+  prompt de ANC (`set_anc_mode`) ou `find_earphones`.
+- O firmware estava com LDAC ligado (`0x23=1`) enquanto o driver nunca ofereceu
+  LDAC (`Ldac*` todos `0` em `Capability`). Foi desligado via `set_ldac(False)`,
+  confirmado `0x23=0` — bandeira ligada sem codec não melhora nada e só cria
+  estado inconsistente.
+

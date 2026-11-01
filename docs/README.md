@@ -17,10 +17,12 @@ protocolo BLE.
 - [BLE e conexão no Windows](BLUETOOTH-WINDOWS.md)
 - [Mapeamento dos botões físicos](BOTOES.md)
 - [Cortes de áudio no A2DP: o que foi medido](AUDIO-CORTES.md)
+- [Codecs no Windows: LDAC pago, AAC grátis e o driver que zerou o som](CODECS-WINDOWS.md)
 - [Travamento: LED vermelho fixo e botões mortos](FALHA-TRAVAMENTO.md)
 - [Auditoria de comandos destrutivos](COMANDOS-DESTRUTIVOS.md)
 - [Servidor MCP opcional e endereço BLE](MCP-SERVER.md)
 - [Monitor de cortes no A2DP](../tools/monitor_a2dp.ps1) (`pwsh -File tools/monitor_a2dp.ps1 -Minutes 10`)
+- [Triagem de áudio mudo](../tools/audio_doctor.py) (`python tools\audio_doctor.py`)
 - [Código e testes](../tests/)
 
 ## Capturas de tela
