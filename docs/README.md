@@ -20,6 +20,7 @@ protocolo BLE.
 - [Codecs no Windows: LDAC pago, AAC grátis e o driver que zerou o som](CODECS-WINDOWS.md)
 - [Qualidade máxima: a escada do AAC de 160k ao lossless](QUALIDADE-MAXIMA.md)
 - [Travamento: LED vermelho fixo e botões mortos](FALHA-TRAVAMENTO.md)
+- [Post-mortem: fone travado após comandos BLE (01-02/11)](POST-MORTEM-02-11.md)
 - [Auditoria de comandos destrutivos](COMANDOS-DESTRUTIVOS.md)
 - [Servidor MCP opcional e endereço BLE](MCP-SERVER.md)
 - [Monitor de cortes no A2DP](../tools/monitor_a2dp.ps1) (`pwsh -File tools/monitor_a2dp.ps1 -Minutes 10`)
