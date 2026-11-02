@@ -39,6 +39,44 @@ documentação da Microsoft. Não é boato: o Windows não tem encoder LDAC.
   silêncio** (caso Intel + soundbar em build 26200). Se acontecer, force SBC —
   ver [seção 7](#7-comandos-de-verificação).
 
+### Por que o AAC do Windows soa pior que no celular (medido)
+
+Não é impressão. O Archimago mediu o AAC de cada plataforma na mesma bancada
+(codec AAC → receptor → ADC):
+
+| Transmissor | THD+N / TD+N | Observação |
+|---|---|---|
+| iPhone (AAC 256k) | **melhor que −70 / −65 dB** | equivalente ao LDAC 909k no teste dele |
+| macOS Ventura | ~−60 dB | corta em 15,4 kHz |
+| **Windows 11** | **~−55 dB** | extensão completa, mas com ruído audível na base dos tons |
+| Android 10/13 (testados) | pior que Windows | encoder por software |
+
+O iPhone usa encoder em hardware; Windows/macOS/Android usam software
+(Fraunhofer). Some a isso, no Windows:
+
+1. O endpoint mistura em **48 kHz/16 bits** (medido aqui: `48000 Hz`, 16-bit,
+   estéreo), e o A2DP *inbox* tende a codificar em **44,1 kHz** → uma
+   reamostragem extra antes do encoder.
+2. O driver da Microsoft expõe **um** perfil AAC e não deixa escolher bitrate
+   nem sample rate.
+
+O Alternative A2DP Driver codificava **ele mesmo**, em 48 kHz, com bitrate
+configurável — é exatamente isso que explica "no outro driver era melhor". Não
+era o fone: era o encoder e o sample rate.
+
+### E o EQ do fone não está plano
+
+Leitura de hoje (`GET 0x22`), 1/100 dB por banda:
+
+```
+37Hz 220 500 1k 1.8k 2.8k 4.5k 7.5k 10k 22k
+  0    0   0  0   0  +300   0    0  -600  0
+```
+
+**+3 dB em 2,8 kHz e −6 dB em 10 kHz**: isso é uma curva "quente/abafada".
+Antes de culpar o codec, zere o EQ (`set_eq` com dez `0`) e compare — é o teste
+mais barato que existe.
+
 ## 2. Por que não dá para "só escrever um app"
 
 A2DP no Windows é implementado por um **driver de kernel** (`BthA2dp.sys`),
@@ -164,7 +202,7 @@ use kernel ≥ 6.12.58 — o `linux` atual já está acima disso.
 |---|---|---|---|
 | **Windows stock (AAC)** | 160 kbps, teto do fone | 0 | É o que está ativo hoje. Estável. |
 | **Cabo 3,5 mm** | lossless, sem codec, sem latência | 0 | Melhor som possível neste fone. |
-| **A2DPWB + dongle Realtek/CSR** | LDAC 330/660/990 | ~R$ 50 (dongle) | Open source, sem licença, sem driver de kernel. O dongle atual não serve. |
+| **A2DPWB + dongle Realtek/CSR** | LDAC 330/660/990 · AAC 192/256 em 48 kHz | ~R$ 50 (dongle) | Open source, sem licença, sem driver de kernel. O dongle atual não serve. |
 | **Linux + PipeWire** | LDAC 330/660/990 e aptX, escolha por clique | 0 | O dual boot Arch já está planejado. PipeWire expõe `ldac` como codec padrão. |
 | **Dongle melhor** | destrava LDAC de verdade | hardware | Só faz sentido junto com o item acima. |
 | Alternative A2DP | LDAC/aptX HD | licença paga | Não resolve banda do dongle; trial expira em silêncio. |
