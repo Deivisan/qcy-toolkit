@@ -114,9 +114,17 @@ Com esse dongle, LDAC cairia para 330 kbps no melhor caso — e o link não
 sustenta nem isso com folga. Trocar de codec sem trocar de dongle só muda o
 nome do problema.
 
-Além disso: o `Capability` do driver **nunca ofereceu LDAC** (`Ldac*` todos `0`).
-Quando o firmware do fone estava com `0x23=1` (LDAC ligado), isso era bandeira
-decorativa — o link negociava AAC do mesmo jeito.
+Além disso: o `Capability` do driver **nunca ofereceu LDAC** (`Ldac*` todos `0`),
+porque o Windows não tem esse codec — não porque o fone não tenha. O SDP do H3S
+anuncia **LDAC em 44,1/48/88,2/96 kHz** (lido por HCI log independente, ver
+[QUALIDADE-MAXIMA.md](QUALIDADE-MAXIMA.md)). O comando `0x23` (`set_ldac`) é
+real: com `0x23=1` o fone anuncia LDAC e **Android/iOS usam**; com `0x23=0` o
+fone não anuncia. O que não muda é o Windows stock, que ignora LDAC em qualquer
+configuração.
+
+Ou seja, desligar o LDAC no fone (feito em 01/11) não tira nada do Windows, mas
+tira o LDAC do celular. Ligue de volta (`set_ldac(True)`) **antes** de qualquer
+caminho que use LDAC — e lembre que LDAC desliga o multipoint.
 
 ## 4. O que realmente aconteceu em 01/11/2026 (o áudio mudo)
 
@@ -198,14 +206,17 @@ use kernel ≥ 6.12.58 — o `linux` atual já está acima disso.
 
 ## 6. Opções sem pagar nada
 
+Ver a escada completa, com bits/s e pré-requisitos, em
+[QUALIDADE-MAXIMA.md](QUALIDADE-MAXIMA.md).
+
 | Caminho | Qualidade real | Custo | Observação |
 |---|---|---|---|
 | **Windows stock (AAC)** | 160 kbps, teto do fone | 0 | É o que está ativo hoje. Estável. |
-| **Cabo 3,5 mm** | lossless, sem codec, sem latência | 0 | Melhor som possível neste fone. |
-| **A2DPWB + dongle Realtek/CSR** | LDAC 330/660/990 · AAC 192/256 em 48 kHz | ~R$ 50 (dongle) | Open source, sem licença, sem driver de kernel. O dongle atual não serve. |
+| **Cabo USB-C (modo DAC)** | PCM 24-bit/96 kHz, **lossless** | 0 | Melhor som possível neste fone. O H3S não tem P2: só BT ou USB-C. |
+| **A2DPWB + dongle Realtek/CSR** | LDAC 330/660/990 · AAC 192/256 em 48 kHz | ~R$ 65 (dongle) | Open source, sem licença, sem driver de kernel. O dongle atual não serve. |
 | **Linux + PipeWire** | LDAC 330/660/990 e aptX, escolha por clique | 0 | O dual boot Arch já está planejado. PipeWire expõe `ldac` como codec padrão. |
 | **Dongle melhor** | destrava LDAC de verdade | hardware | Só faz sentido junto com o item acima. |
-| Alternative A2DP | LDAC/aptX HD | licença paga | Não resolve banda do dongle; trial expira em silêncio. |
+| Alternative A2DP | LDAC/aptX HD (AAC só na edição "with AAC CODEC support") | US$ 9,99 (US$ 5,99 no trial) | Não resolve banda do dongle; trial expira em silêncio. |
 
 Conclusão prática: **não pague de novo**. No Windows, AAC stock + cabo quando
 importa. Para LDAC de verdade, o caminho é **A2DPWB com um dongle novo** ou o

@@ -18,11 +18,14 @@ protocolo BLE.
 - [Mapeamento dos botões físicos](BOTOES.md)
 - [Cortes de áudio no A2DP: o que foi medido](AUDIO-CORTES.md)
 - [Codecs no Windows: LDAC pago, AAC grátis e o driver que zerou o som](CODECS-WINDOWS.md)
+- [Qualidade máxima: a escada do AAC de 160k ao lossless](QUALIDADE-MAXIMA.md)
 - [Travamento: LED vermelho fixo e botões mortos](FALHA-TRAVAMENTO.md)
 - [Auditoria de comandos destrutivos](COMANDOS-DESTRUTIVOS.md)
 - [Servidor MCP opcional e endereço BLE](MCP-SERVER.md)
 - [Monitor de cortes no A2DP](../tools/monitor_a2dp.ps1) (`pwsh -File tools/monitor_a2dp.ps1 -Minutes 10`)
 - [Triagem de áudio mudo](../tools/audio_doctor.py) (`python tools\audio_doctor.py`)
+- [Formato do endpoint: rate e bits](../tools/audio_format.py) (`python tools\audio_format.py`)
+- [Aprimoramentos de áudio do Windows](../tools/audio_enhancements.py) (`python tools\audio_enhancements.py --off`)
 - [Código e testes](../tests/)
 
 ## Capturas de tela

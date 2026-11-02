@@ -4,6 +4,15 @@
 
 - `docs/CODECS-WINDOWS.md`: por que LDAC é pago no Windows, os três limites reais
   deste hardware (AAC 160k do fone, dongle BARROT <200 kbps) e as opções grátis.
+- `docs/QUALIDADE-MAXIMA.md`: a escada de qualidade com bits/s, custo e
+  pré-requisito de cada degrau — stock AAC, cabo USB-C 24/96, A2DPWB com dongle
+  Realtek, Alternative A2DP (US$ 9,99) e Arch + PipeWire. Inclui o SDP real do
+  H3S (SBC/AAC/LDAC 96 kHz) e o fato de o fone não ter jack 3,5 mm.
+- `tools/audio_enhancements.py`: liga/desliga os aprimoramentos de áudio do
+  endpoint (`Disable_SysFx`) pela API de propriedades do MMDevice — a chave de
+  registro equivalente é protegida e recusa escrita até como admin.
+- `tools/audio_format.py`: lê e troca o formato padrão do endpoint (rate/bits),
+  com backup e `--restore`. Serve para o teste A/B 44,1 × 48 kHz.
 - Diagnosticado o áudio mudo de 01/11/2026: **Alternative A2DP Driver 1.8.3.1 com
   trial expirado** deixa `Opened=1`, `Error=0`, bitrate normal e nenhum som.
 - `tools/audio_doctor.py`: triagem em um comando (driver, endpoint, pico).
