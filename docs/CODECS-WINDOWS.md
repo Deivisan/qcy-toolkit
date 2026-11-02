@@ -23,6 +23,22 @@ entregaria nada, e existe caminho grátis de qualidade igual ou melhor.
 Fonte: tabela oficial do fabricante do driver (bluetoothgoodies.com/a2dp) e
 documentação da Microsoft. Não é boato: o Windows não tem encoder LDAC.
 
+### AAC: o que o Windows 11 já entrega de graça
+
+- Windows 10: **não** tem AAC no A2DP. Windows 11: **sim**, nativo, 128/192/256
+  kbps em 44,1/48 kHz.
+- Qualidade: AAC em 256 kbps é o suficiente para chegar perto de codecs "hi-res"
+  em teste cego — o iPhone (AAC 256k) mediu THD+N na faixa do LDAC 909k no
+  comparativo do Archimago. O encoder do Windows 11 fica **atrás do da Apple**,
+  mas ainda bem acima de SBC.
+- **Neste fone o teto é do fone, não do Windows**: `AacBitrate=158720`,
+  `AacPeakBitrate=160500`. A negociação para em ~159 kbps. Ou seja, aqui o AAC
+  já está no máximo que o H3S aceita — e é justamente por isso que LDAC (330+
+  kbps) seria o único degrau acima.
+- Existe um bug documentado de **negociação AAC que abre o stream e sai
+  silêncio** (caso Intel + soundbar em build 26200). Se acontecer, force SBC —
+  ver [seção 7](#7-comandos-de-verificação).
+
 ## 2. Por que não dá para "só escrever um app"
 
 A2DP no Windows é implementado por um **driver de kernel** (`BthA2dp.sys`),
@@ -40,6 +56,11 @@ A2DP já codificados. Para trocar o codec é preciso:
 Ou seja: é tecnicamente possível, mas é um projeto de meses e o resultado seria
 exatamente o que o Alternative A2DP já faz. Não é "a Microsoft escondendo um
 botão".
+
+**Porém** existe um atalho que dispensa o driver: rodar a pilha Bluetooth
+inteira em user mode **em cima de um adaptador USB que você entrega ao
+programa** (WinUSB). Aí ninguém precisa assinar kernel driver nenhum — ver
+[seção 5](#5-existe-ldac-open-source-no-windows-sim-a2dp-windows-bridge).
 
 ## 3. O LDAC neste hardware não pagaria a conta
 
@@ -92,21 +113,67 @@ endpoint "Fones de ouvido (QCY H3S)" Active, tom 440 Hz -> pico 0.67, audível
 
 Solução: remover o driver, não reinstalar. Ver seção 6.
 
-## 5. Opções sem pagar nada
+## 5. Existe LDAC open source no Windows? Sim: A2DP Windows Bridge
+
+[A2DP-Windows-Bridge](https://github.com/SeiyaFunaokaJP/A2DP-Windows-Bridge)
+(A2DPWB) resolve exatamente a parede descrita acima **sem driver de kernel**:
+
+- roda a pilha Bluetooth inteira em **user mode** (BTstack) sobre um adaptador
+  USB dedicado, tomado do Windows via **WinUSB** — driver genérico, assinado
+  pela Microsoft;
+- suporta **LDAC 330/660/990 kbps**, LHDC V5, aptX/aptX HD/LL, AAC 128/192/256,
+  SBC XQ (até 552 kbps), Opus experimental;
+- código **Apache-2.0 / MIT**; o binário embute BTstack, cuja licença é
+  *pessoal, não comercial* (serve para uso próprio, não para revender).
+
+Preço: você perde um dongle para o Windows (ele passa a ser exclusivo do
+A2DPWB) e precisa de um adaptador **suportado**.
+
+### O dongle desta máquina não serve
+
+O BARROT/UGREEN **CM748** (`VID_33FA&PID_0012`, chip **Barrot BR8554**)
+enumera como HCI padrão (classe `E0/01/01`, serviço `BTHUSB`), então o WinUSB
+pega — mas o A2DPWB não tem *firmware loader* para Barrot. A lista suportada é:
+
+| Chipset | Exemplo | Situação |
+|---|---|---|
+| Realtek RTL8761BU | TP-Link UB500 | ✅ melhor testado (precisa dos `.bin` do linux-firmware) |
+| CSR8510 | dongles CSR genéricos | ✅ funciona sem firmware |
+| Broadcom BCM20702 | ASUS BT400 | 🧪 experimental |
+| Intel 8265/9260/AX200/AX201 | — | 🧪 experimental |
+| **Barrot BR8554 (CM748)** | **o desta máquina** | ❌ sem loader |
+| MediaTek / Qualcomm | MT7921/7922, QCA61x4 | ❌ |
+
+Some isso ao teto de <200 kbps que o fabricante declara para esta família: mesmo
+que o loader existisse, LDAC (mínimo 330 kbps) não caberia. **Para LDAC, este
+dongle precisa ser trocado — em qualquer sistema operacional.**
+
+### O ponto de atenção para o Arch
+
+O BR8554 tem bug conhecido no Linux: `HCI_Read_Local_Extended_Features`
+estoura timeout e o adaptador não sobe. Corrigido no kernel **6.18** e
+retroportado para **6.12.58+** e **6.6.117+**
+([SteamOS#2472](https://github.com/ValveSoftware/SteamOS/issues/2472)). No Arch,
+use kernel ≥ 6.12.58 — o `linux` atual já está acima disso.
+
+---
+
+## 6. Opções sem pagar nada
 
 | Caminho | Qualidade real | Custo | Observação |
 |---|---|---|---|
 | **Windows stock (AAC)** | 160 kbps, teto do fone | 0 | É o que está ativo hoje. Estável. |
 | **Cabo 3,5 mm** | lossless, sem codec, sem latência | 0 | Melhor som possível neste fone. |
+| **A2DPWB + dongle Realtek/CSR** | LDAC 330/660/990 | ~R$ 50 (dongle) | Open source, sem licença, sem driver de kernel. O dongle atual não serve. |
 | **Linux + PipeWire** | LDAC 330/660/990 e aptX, escolha por clique | 0 | O dual boot Arch já está planejado. PipeWire expõe `ldac` como codec padrão. |
 | **Dongle melhor** | destrava LDAC de verdade | hardware | Só faz sentido junto com o item acima. |
 | Alternative A2DP | LDAC/aptX HD | licença paga | Não resolve banda do dongle; trial expira em silêncio. |
 
 Conclusão prática: **não pague de novo**. No Windows, AAC stock + cabo quando
-importa. Para LDAC de verdade, o caminho é o Linux, onde o PipeWire já faz isso
-sem licença.
+importa. Para LDAC de verdade, o caminho é **A2DPWB com um dongle novo** ou o
+Linux — os dois de graça.
 
-## 6. Comandos de verificação
+## 7. Comandos de verificação
 
 ```powershell
 # o driver alternativo ainda está instalado?
