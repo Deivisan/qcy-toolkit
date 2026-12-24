@@ -1,3 +1,13 @@
+> ⚠️ **Contexto (24/12/2026):** este documento descreve o **protocolo QCY
+> legado** (serviço `0000a001`, chars `00001001/1002`, framing `0xFF`), válido
+> para vários modelos QCY. O **QCY H3S** também/em vez disso expõe o stack
+> **JieLi RCSP** (serviço `0000a002`, chars `00000001/00000002`, framing
+> `FE DC BA ... EF`), que é o que o app Windows validou e o que o núcleo
+> `qcy_h3s/` usa. O serviço/char RCSP também aparece em `analysis/QUICKY_PROTOCOL.md`
+> (seção JL/JieLi Service 0xA002). Subcomandos podem divergir entre modelos:
+> ex. `0x1D` no H3S exige `[0x1D,0x02,vol,0x00]`. Ver `docs/CHIP-JL7018F.md` e
+> `docs/COMANDOS-DESTRUTIVOS.md`.
+
 # Protocolo BLE QCY - Documentação Completa (baseado no projeto Quicky)
 
 Fonte: https://github.com/hui1601/Quicky (licença MIT)

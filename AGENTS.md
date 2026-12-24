@@ -1,204 +1,200 @@
-# AGENTS.md — QCY Toolkit (QCY H3S, Linux + Windows)
+# AGENTS.md — QCY H3S (repo único: controle RCSP + Linux áudio/kernel + app Windows)
 
-## Visão Geral
-Projeto de engenharia reversa e ferramentas para fones QCY (H3S testado).
-Repo: **`qcy-toolkit`** (<https://github.com/Deivisan/qcy-toolkit>, renomeado de
-`qcy-ble-linux` em 25/10/2026 — o GitHub redireciona o nome antigo).
+> **Este repo é o núcleo de inteligência do QCY H3S.** Em 24/12/2026 os repos
+> `Deivisan/qcy-toolkit` (Linux/SPP/kernel/mic/RE) e `Deivisan/qcy-h3s-windows`
+> (app PySide6 + protocolo RCSP/BLE validado) foram unificados aqui (história do
+> windows importada via merge `22964ee`, base `071102a`). O contexto do fone
+> mora aqui e em `docs/`; contextos de outros repos ficam nos AGENTS.md deles.
 
-- Linux: `bin/qcy-ctl` + `scripts/` + CLI Bun (ANC, volume, música, game, LDAC).
-- Windows: LDAC 990 kbps funcional via Alternative A2DP Driver — ver
-  `docs/WINDOWS-LDAC.md`.
+## 1. Estado atual (verificado 24/12/2026 — somente leitura; fone NÃO foi tocado)
 
-## Windows (estado em 25/10/2026)
-- Windows 11 Pro 26H2 (build 26300), dongle BARROT 6.0 `33fa:0012` (UGREEN CM748).
-- **LDAC 990 kbps / 96 kHz / 24-bit OK** com Alternative A2DP Driver 1.8.3.1
-  (trial até 01/11/2026; licença ~US$10).
-- O LDAC só aparece no driver depois de habilitar **no app QCY do celular**
-  (gatilho de firmware). Verificação objetiva:
-  `HKLM\SYSTEM\CurrentControlSet\Services\AltA2DP\Parameters\Devices\{Capability,Current}\<mac>`
-  — `Codec` é bitmask (1=SBC, 2=AAC, 4=LDAC).
-- **SPP não funciona no Windows**: porta COM6 abre mas `ConnectionCount=0`;
-  socket RFCOMM direto dá `WSA 10049/10050`. Os comandos `FF 03 23 01 01` etc.
-  **não chegam no fone** — e provavelmente nunca foram validados no Linux
-  (o próprio README dizia "validação auditiva pendente"). O controle real do app
-  é RCSP/GATT com handshake.
-- Barrot está na lista de adaptadores problemáticos do fabricante do driver
-  (capa SBC/AAC <200 kbps). Se picotar em LDAC: cair para 660/330 ou trocar por
-  dongle Realtek RTL8761B.
+| Item | Valor |
+|---|---|
+| SO | Arch Linux · kernel **`7.3.9-1-cachyos`** |
+| Desktop | **Umbriel** (`XDG_CURRENT_DESKTOP=umbriel`) + Noctalia (Wayland) |
+| Áudio | PipeWire **1.6.12**, WirePlumber **1.6.12**, `bluetooth.service` ativo |
+| Dongle | UGREEN/Barrot **`33fa:0012`** (`hci0`) |
+| btusb | **`0.8-barrot8`** em `/lib/modules/7.3.9-1-cachyos/updates/dkms/btusb.ko`; instalado por `linux/btusb/qcy-btusb-fix` + hook pacman + timer; `force_scofix=0`, `enable_autosuspend=0` |
+| WirePlumber | `~/.config/wireplumber/wireplumber.conf.d/51-qcy-h3s-bt.conf`: `bluez5.enable-msbc = false`, autoswitch HFP = true |
+| Serviço user | `qcy-volume-sync.service` **active** (volume A2DP↔HFP + keeper `parec` em ligação) |
+| H3S clássico | `84:AC:60:05:55:2C` — **conectado/pareado**, bateria **70%** (BlueZ) |
+| Default sink/source | `bluez_output.84_AC_60_05_55_2C.1` / `bluez_input.84:AC:60:05:55:2C` |
+| Firmware | `30 03 00 01 08` (v1.2.2 em review nov/2025) |
+| Python | 3.14.10; `mcp` 1.30; `bleak` instalado em `--user` (24/12) |
+| Controle BLE no Linux | **ainda não testado** (Deivi pediu "não mexa nele ainda") |
 
-## Stack Atual
-> ⚠️ **Atualizado 25/09/2026.** O AGENTS.md original descrevia um ambiente que
-> **não existe mais**. Realidade verificada nesta data:
+Detalhe completo em `docs/ESTADO-ATUAL.md`. O PC é o DeiviHome (Ryzen 7 5700G,
+32 GiB, Vega 8 + RX 550, ver `~/Projetos/DeiviHome/PC.md`).
 
-- **CLI:** Binário C (`bin/qcy-spp-raw`) + wrapper bash (`bin/qcy-ctl`)
-- **TypeScript/Bun:** `src/cli/ble.ts` delegando para `bin/qcy-ctl`
-- **Hardware:** QCY H3S (`84:AC:60:05:55:2C`) + dongle UGREEN Barrot `33fa:0012` (`hci0`)
-- **SO:** **Arch Linux** (não é mais CachyOS) + **COSMIC** (não é mais KDE Plasma)
-- **Kernel:** **`linux-zen 7.2.7-zen1-1`** (não é mais `linux-cachyos 7.0.11`)
-- **Áudio:** PipeWire + WirePlumber 0.5.17, BlueZ 5.87
-- **Runtimes:** Bun 1.3.x, Node 26, Python 3.14, Rust
+## 2. Como o controle real funciona (BLE RCSP/JieLi)
 
-### Kernel btusb é item obrigatório, não opcional
-O mic **depende** de um `btusb` patcheado (`0.8-barrot4`) em
-`/lib/modules/<kernel>/updates/dkms/btusb.ko`. Ele é perdido a cada troca de
-kernel/distro e foi justamente o que ficou ausente por 3 meses (ver
-`TENTATIVAS-SEM-SUCESSO.md` item 17).
+- Transporte validado (Windows, app PySide6): **BLE GATT** serviço
+  `0000a002-0000-1000-8000-00805f9b34fb`, escrita
+  `00000001-0000-1000-8000-00805f9b34fb`, notify
+  `00000002-0000-1000-8000-00805f9b34fb`. Framing **RCSP**:
+  `FE DC BA | flag | opCode | len(BE16) | [status se response] | sn | [xmOp se op=1] | params | EF`.
+- Handshake obrigatório pós-conexão: `NOTIFY_COMMUNICATION_WAY` opCode `0x0B`,
+  params `00 00`.
+- OpCodes: `0x03` GET_TARGET_INFO, `0x07` GET_SYS_INFO, `0x0B`
+  NOTIFY_COMMUNICATION_WAY, `0xC0` SET_ADV_INFO, `0xC1` GET_ADV_INFO,
+  `0xFF` CUSTOM (subcomando no 1º byte: `0x17` ANC, `0x22` EQ, `0x23` LDAC,
+  `0x24` multipoint, `0x2D` spatial, `0x2E` music mode, `0x2F` battery,
+  `0x30` version, `0x08` volume, `0x04` music, `0xFE 0x01 <id>` leitura...).
+- **Validado no H3S**: bateria (ADV tipo 0), ANC 8 modos (`ANCMode.ALL`),
+  game mode via SET_ADV_INFO tipo 5, EQ 10 bandas (SET+GET, com fragmentação
+  por MTU), mapa de botões (GET_ADV_INFO tipo 2; gravar = SET_ADV_INFO tipo 2
+  com a lista COMPLETA; `0x2B` não responde), versão `0x30`, LDAC `0x23`,
+  multipoint `0x24`, spatial sound `0x2D`.
+- **Limitações medidas**: só **13 de 99** cmd IDs respondem `FE 01 <id>`
+  (lista em `docs/PROTOCOLO-LEITURAS.md`); `GET 0x17` **ecoa** o último SET →
+  leitura não é prova de aplicação (falta teste auditivo); a semântica do
+  `0x17` do H3S difere do doc genérico Quicky (ver `docs/CHIP-JL7018F.md` §6).
+- **SPP/RFCOMM antigo é legado e não confiável** (`legacy/bun-spp/`): o
+  binário usava framing QCY legado `0xFF` (não RCSP), não lia resposta, tinha
+  MAC pessoal hardcoded. Decompilado via REA em `analysis/RE-QCY-SPP-RAW.md`.
+  Não ressuscitar sem montar frame RCSP e ler resposta.
 
-**Causa raiz (corrigida 28/09/2026):** o Barrot `33fa:0012` não anuncia 2EV3,
-então `btusb_work()` escolhia **altsetting USB 1 (9 bytes)** para pacotes SCO
-CVSD de **60 bytes** → remontagem isócrona quebrada → `corrupted SCO` e áudio
-mudo **com o HCI reportando o link como perfeito** (`Status: Success`, ~600
-pkt/s, zero erro de kernel). O patch força o Barrot a usar a tabela de
-altsettings do próprio upstream → **alt 2 (17 bytes)**.
+## 3. Regras de segurança (não são sugestões)
+
+1. **O fone trava** (LED vermelho/estado de carga, botões mortos, comandos
+   ignorados) depois de rajadas de escritas persistentes, de comando durante
+   reinício ou de dois clientes BLE. Recupera com ciclo USB-C ou reset de
+   hardware (`VOL+` + `VOL-` por 10 s — apaga pareamento). Ver
+   `docs/FALHA-TRAVAMENTO.md` e `docs/CHIP-JL7018F.md` §3. A hipótese de
+   "NVRAM corrompida" **não é provada**; o sintoma também é relatado na linha
+   QCY H3 sem nosso app (resolvido por update de firmware em um relato).
+2. **Um cliente BLE por vez.** Processo pendurado segurando o link faz scan
+   devolver 0 dispositivos (erro enganoso "não encontrado"). Matar órfãos de
+   `mcp_server.py` antes de concluir morte do fone.
+3. **Nunca empilhar escritas.** O `WriteGuard` (`qcy_h3s/safety.py`) impõe
+   ≥1,5 s entre escritas e quarentena de 8–15 s em destrutivos (`set_ldac`,
+   `set_multipoint`, `reset_default`, `clear_pair`, `factory_reset`,
+   `set_spatial_audio`). Não contornar/cortar o guard.
+4. **Destrutivos exigem confirmação explícita** (`confirm="SET_LDAC"` no MCP,
+   `--confirm SET_LDAC` na CLI) **e** ok do Deivi. `set_ldac` reinicia o fone
+   (~8–12 s, derruba A2DP). `factory_reset` via BLE **não é confiável** (deu
+   OK sem resetar em 02/11/2026) — fallback é VOL+ + VOL- 10 s.
+5. **Modo read-only**: `QCY_READ_ONLY=1` ou `--read-only` bloqueia qualquer
+   escrita no guard. Usar em exploração.
+6. **Read-back**: o firmware responde `status=0` para comandos que ignora.
+   Onde há GET, ler de volta (ANC/EQ/game/tone vol). Não afirmar sucesso sem
+   leitura (e para ANC, sem teste auditivo).
+7. **Durante reinício** (`set_ldac`, `multipoint`): não mandar nada; aguardar
+   cooldown, reconectar e reler.
+8. **LED vermelho** (manual QCY): pisca a cada 10 s = bateria baixa; fixo =
+   carregando; branco fixo = carga completa; vermelho/branco alternando =
+   pareamento; 3 piscadas vermelhas = reset de fábrica deliberado. Não
+   confundir piscada espontânea com reset.
+9. **Cabo USB-C plugado desliga o rádio BT do fone** (usa áudio USB). Para
+   controlar por BT, cabo fora.
+10. **Linux áudio**: NUNCA religar `force_scofix=1` (sobrescreve `sco_mtu`
+    255→64 e quebra o mic). NUNCA religar `bluez5.enable-msbc` (dongle Barrot
+    sem alt 6; HFP = CVSD 8 kHz). NÃO forçar perfil HFP permanente nem criar
+    daemons/timers segurando captura (o único keeper permitido é o
+    `qcy-volume-sync` em ligação, documentado).
+11. **`dmesg` retorna vazio** — use `journalctl -k -b`. **`btmon` trunca
+    linhas** — não contar eventos com grep simples. **`absmax`/rms não provam
+    mic** — validar por tom 1500 Hz (teste acústico diferencial) ou
+    transcrição (Whisper, `tools/linux/qcy-mic-transcribe.sh`).
+12. **Não fazer push** (ação externa) nem mexer em repo alheio sem ok do
+    Deivi. Chaves/MAC pessoal nunca em output/commit novo (MAC clássico da
+    unidade ainda aparece em docs/scripts desta máquina privada).
+13. **Não mexer no fone conectado sem pedido explícito** ("não mexa nele
+    ainda"). Leitura de estado do SO (`bluetoothctl info`, `qcy doctor`) é ok.
+
+## 4. Estrutura do repo
+
+```
+qcy_h3s/            núcleo Python cross-platform (Linux BlueZ / Windows WinRT, bleak)
+  rcsp.py           framing RCSP, Packet, parse_tlv, AdvType/OpCode
+  device.py         H3SDevice: connect/scan/commands + guard + read-back helpers
+  safety.py         WriteGuard: read-only, pacing, quarentena, confirmação
+  cli.py, __main__  CLI (python -m qcy_h3s / bin/qcy)
+bin/qcy             wrapper da CLI
+mcp_server.py       MCP stdio seguro (tools + confirm + cooldown + read-only)
+apps/windows/       app PySide6 v0.1.1-beta (app.py, main_window.py, ble_worker.py, spec, assets)
+tools/windows/      audio_doctor/enhancements/format, monitor_audio_gaps, build_icon, screenshots
+tools/linux/        scripts de mic/áudio/diagnóstico (transcrição, probe, recover, frida)
+linux/              btusb/qcy-btusb-fix (barrot8), wireplumber, modprobe, systemd-user, udev
+docs/               documentação unificada — índice em docs/README.md
+analysis/           RE: protocolo legado, Quicky, REA do binário SPP, capturas
+legacy/             bun-spp (SPP/Bun antigo) e btusb-barrot6 (histórico)
+tests/              testes Python sem hardware (19 passando em 24/12)
+```
+
+**Stack:** o núcleo validado em hardware é Python + bleak (veio do app Windows);
+o CLI Bun/TS antigo não funcionava (imports ausentes, SPP sem validação) e está
+arquivado em `legacy/bun-spp/`. Scripts de sistema em bash; app Windows PySide6.
+(Portar o núcleo para Bun não é prioridade e arriscaria perder a validação.)
+
+## 5. Comandos úteis
 
 ```bash
-./scripts/apply-btusb-esco-count-fix.sh            # (re)instala
-./scripts/apply-btusb-esco-count-fix.sh --check    # confere
-cat /sys/module/btusb/version                      # tem que dizer 0.8-barrot4
+./bin/qcy doctor                      # diagnóstico host Linux, NÃO conecta no fone
+./bin/qcy scan                        # BLE scan (quando for testar)
+export QCY_H3_BLE_ADDRESS="AA:BB:CC:DD:EE:FF"
+./bin/qcy state | battery | anc adaptive | game on | eq get | music next
+./bin/qcy --confirm SET_LDAC ldac off
+QCY_READ_ONLY=1 ./bin/qcy --read-only state
+python3 mcp_server.py                 # MCP stdio
+python3 -m unittest discover -s tests -v
+sudo linux/btusb/qcy-btusb-fix --all  # (re)instala btusb barrot8 nos kernels
+tools/linux/qcy-mic-transcribe.sh     # veredito de mic por transcrição
 ```
 
-**Segunda causa raiz,também nossa:** `force_scofix=1` fazia o kernel
-sobrescrever `sco_mtu` de 255 → 64 (o código sobrescreve
-incondicionalmente, apesar do comentário dizer "se inválido"). **Não
-religue.** O Barrot reporta 255 corretamente. Prova: o log do driver
-mostra `sco_mtu=64` (quebrado) vs `sco_mtu=255` (funcional).
+## 6. Erros de RE que cometemos (e o que ficou corrigido)
 
-**Como saber se está tudo certo** (não confie só no version):
-```bash
-timeout 10 pw-record --target bluez_input.84_AC_60_05_55:2C /tmp/t.wav &
-sleep 3; cat /sys/bus/usb/devices/1-5:1.1/bAlternateSetting   # tem que ser 2
-```
-`alt = 1` com HFP ativo = **mic vai ficar mudo**.
+| Erro | Onde/detalhe | Correção/estado |
+|---|---|---|
+| Achar que SPP/RFCOMM era o controle validado do H3S | README/AGENTS antigos; binário `qcy-spp-raw` mandava QCY legado `0xFF`, sem RX, MAC hardcoded | Arquivado em `legacy/bun-spp/`; REA em `analysis/RE-QCY-SPP-RAW.md`; H3S usa RCSP BLE (`0000a002`) |
+| Aliases/mapas errados no `qcy-ctl` | `1`/`3` inalcançáveis (colisão no case) e next/prev trocados | Não usar; CLI nova usa 1=play,2=pause,3=prev,4=next |
+| `set_anc_mode(mode)` do `h3s_device` mandava payload inválido | `[17 03 01 01 <índice>]` (índice no lugar errado) | Agora `set_anc_mode(idx)` usa `ANCMode.ALL[idx]`; `set_mode(bytes)` p/ bruto |
+| `set_tone_volume` com payload de 1 byte nunca funcionou | H3S exige `[1D 02 vol 00]`, faixa 0..8 | Corrigido (já no Windows) + teste |
+| `sync_time` mandava `month+1` | Dezembro virava mês 13 | Corrigido + teste |
+| `get_eq` preenchia bandas ausentes com 0 | inventava estado | Agora leitura incompleta → `None` |
+| `get_key_settings` aceitava resto incompleto | regra de 15 triplas | Valida múltiplo de 3 |
+| `GET 0x17` tratado como prova | firmware ecoa qualquer payload | Documentado; `ANCMode.from_params` rejeita fora da tabela; falta teste auditivo |
+| "Escritas na NVRAM corromperam o fone" | POST-MORTEM 02/11 afirmava; revisão 16/12 mostrou falta de nexo; relato de H3 sem nosso app | Rebaixado a hipótese; `WriteGuard` obrigatório; causa detalhada em `docs/FALHA-TRAVAMENTO.md` |
+| `force_scofix=1` quebrava o mic | sobrescreve `sco_mtu` 255→64 | `=0` (nunca religar) |
+| P1 do btusb (`hci_conn_num` SCO+ESCO) tinha premissa falsa | somava 2× e corrompia índice de altsetting | Removido; barrot8 usa P2+P3 alt2+P4 |
+| Altsetting do Barrot: "alt 3 (barrot6)" virou "alt 2 (barrot8)" | H3S negocia CVSD 16-bit (48 B/3 ms); alt 2 (17 B) cabe em 3 frames | Docs atualizados com banner; script barrot8 é o atual; contador `corrupted SCO` é cosmético |
+| `dmesg` vazio → "0 erro" falso | buffer restrito | Usar `journalctl -k -b` |
+| `btmon | grep -c` truncado → "45% de falha" falso | largura do terminal | Não contar; parse tolerante |
+| `absmax`/rms como prova de mic (PASS e FAIL falsos) | ruído sem voz | Teste acústico + Whisper |
+| Daemons/timers próprios segurando HFP por dias | item 23 TENTATIVAS | Removidos; só `qcy-volume-sync` (documentado) |
+| Docs do chip erradas | "família AC70/JL70", "flash 8/16", "BT 5.3/6.0" | `docs/CHIP-JL7018F.md`: JL701N/AC701N, F6=16 Mbit (2 MB), SRAM 640 KB, BT 5.4 (datasheet), USB OTG |
+| Fonte do binário SPP nunca versionada | clean clone não reconstruía | Reconstruída por REA em `legacy/bun-spp/qcy-spp-raw.recovered.c` |
 
-Detalhes completos, erros do caminho errado e receita para outras máquinas:
-**`docs/KERNEL-BTUSB-BARROT.md`**.
+## 7. Chip (resumo; detalhe em `docs/CHIP-JL7018F.md`)
 
-### Regras de Contributors
-- **NUNCA** religar `bluez5.enable-msbc` — não é limitação do dongle, é
-  topologia: o `33fa:0012` não tem alt 6 (teto alt 5 = 49 bytes) e
-  `BTUSB_USE_ALT3_FOR_WBS` só existe para chips Realtek, então mSBC cairia
-  deterministicamente em alt 1. Codec negocia, áudio chega mudo. Ver
-  `docs/KERNEL-BTUSB-BARROT.md` seção 5.
-- **Validar áudio por TRANSCRIÇÃO**, nunca por `absmax`/`rms`. Já gerou PASS
-  falso (item 19) **e** FALSO falso (item 22 — medir microfone sem ninguém
-  falar). Use `./scripts/qcy-mic-transcribe.sh`, ou o teste acústico
-  diferencial da doc (tom no alto-falante do notebook medido no mic do fone).
-- **NUNCA** deixar daemon/timer próprio segurando captura de microfone. Já
-  prendeu o perfil em HFP por dias (item 23). A troca A2DP↔HFP é nativa do
-  WirePlumber (`bluetooth.autoswitch-to-headset-profile = true`) e funciona.
-  Se precisar reverter algum dia: `bluetoothctl disconnect; connect`.
-- **`dmesg` retorna VAZIO neste sistema.** Use `journalctl -k -b`.
-  `dmesg | grep -c "corrupted SCO"` dá 0 falso — foi o que me enganou.
-- **Nunca confiar em `grep -c` de log do btmon** para contar eventos de
-  protocolo — o btmon trunca linhas conforme a largura do terminal e já
-  fabricou um "45% de falha" que não existia (item 20).
-- **Antes de patchar o kernel, ler o código instalado** em
-  `/lib/modules/$(uname -r)/build/`. Um patch anterior partiu de uma premissa
-  falsa sobre `hci_conn_num()` e causou dano real (item 21).
-- Advice de KDE neste repo está obsoleto — o DE é **COSMIC**. Os erros do
-  `cosmic-settings-daemon` no journal são de textura/tema, não de áudio.
+JieLi **JL7018F6** — **genérico** da linha **JL701N/AC701N** (teardown H3S;
+datasheet V1.6). DSP dual-core 32-bit 160 MHz + FPU, 640 KB SRAM, **2 MB** flash
+integrada (sufixo 6 = 16 Mbit), BT 5.4 BR/EDR/BLE (o "BT 6.0" é marketing), USB
+OTG full-speed (pinos USBDM/USBDP 29/30 → USB-C), PMU de carga embutido até
+200 mA, ANC 750 kHz, QFN-40 5×5. RCSP, UFW, autenticação E1, UBOOT/USB download
+são da plataforma JieLi (valem para outros fones); o firmware da QCY define
+subcomandos/limites do H3S. Dump da flash (2 MB) é viável em tese via UBOOT
+USB (`jl-uboot-tool`, USB_KEY 0x16EF) — não tentado. Auth RCSP (Quarkslab/E1,
+chaves hardcoded) é necessária para OTA, **não** para os comandos de controle.
 
+## 8. TODO / pendências
 
+Em `docs/ROADMAP.md` (atualizado 24/12). Aberto principal: primeiro teste BLE
+ao vivo no Linux (com `bleak` já instalado), validar semântica auditiva do
+ANC, dump de firmware via UBOOT, investigar lockup de energia com dados
+limpos, UI LDAC/multipoint + reconexão no app Windows.
 
-## Histórico de Commits (últimos 15)
-```
-79090d3 feat(mic): config completa QCY H3S — OpenWhispr, BrowserOS, mSBC, autoswitch
-302aeb9 docs: rewrite QCY H3S report with honest current status
-0fbc537 docs: create comprehensive QCY H3S Bluetooth issue report for agents
-910a663 feat: integrate proven SPP/RFCOMM control channel (bin/qcy-spp-raw + bin/qcy-ctl wrapper)
-8dbd5f6 feat(BLE): implementação completa do protocolo QCY via BlueZ D-Bus
-564d572 docs: correção do relatório de travamento - segundo incidente pós-reboot
-4ed13a2 docs: relatório completo de investigação do travamento 2026-06-12 ~20:54
-9e6db4a docs: add QCY H3S black product image and fix gitignore to allow docs/images
-65d5bbd feat: initial release — CLI BLE + protocol docs
-8dbd5f6 feat(BLE): implementação completa do protocolo QCY via BlueZ D-Bus
-58b8542 feat(RE): análise estática do APK QCY 4.0.7-689 e captura BLE
-51bc742 feat(Core): estrutura inicial bun+typescript implementada
-```
+## 9. Regras de commit
 
-## Documentação Capturada (via APK Reverse Engineering)
+Commits atômicos `feat/fix/docs/chore(scope): resumo`. Mensagem em PT-BR.
+Não commitar segredos/MAC pessoal novo; `apk/` e caches no `.gitignore`.
+YOLO no local; push só com ok.
 
-| Arquivo | Conteúdo | Status |
-|---------|----------|--------|
-| `analysis/QCY-H3S-PROTOCOL-COMPLETO.md` | Tabela completa de Cmd IDs (72 IDs), UUIDs GATT (25), modos ANC (2 rotas), formatação de pacote, diferenças entre builds 682/689/715. **Gerado via análise de smali**. | ✅ Concluído |
-| `docs/MIC-SETUP-FINAL.md` | Configuração WirePlumber + OpenWhispr + BrowserOS para mic. | ✅ Concluído |
-| `TENTATIVAS-SEM-SUCESSO.md` | Histórico de falhas e lições aprendidas (anti-repetição). | ✅ Concluído |
-| `ESTADO_ATUAL.md` | Status ao vivo (15/06/2026): A2DP OK, mic via mSBC/HFP, controle SPP OK. | ⚠️ Atualização pendente (último commit 2 meses) |
-| `docs/MIC-QUALITY.md` | Qualidade de áudio/mic. | ✅ Concluído |
-| `docs/FIRMWARE-JL7018.md` | Viabilidade de firmware: SoC JL7018F6, OTA RCSP, se é assinado, container `.ota`, como o arquivo oficial se obtém. | ✅ Concluído (30/10/2026) |
-| `docs/FIRMWARE-FORMATOS.md` | Formatos binários JieLi: JLFS v2, `.ufw`/`.fwsc`/`.bfu`, BANKCB, chipkey/key file, protocolo UBOOT, receita de repack. | ✅ Referência (30/10/2026) |
-| `QCY-H3S-BLUETOOTH-ISSUE-REPORT.md` | Histórico. | ⚠️ Desatualizado |
+## 10. Notas desta sessão (24/12/2026)
 
-## Protocolos Capturados (engineering reverse)
-
-### Transportes (2 rotas)
-1. **SPP/RFCOMM** — UUID `00001101` — já funciona via `bin/qcy-spp-raw`
-2. **GATT Write** — Service `0000A001`, Char `0000ae00` — identificado via APK reverse, **não validado no hardware ainda**
-
-### Cmd IDs principais (validados)
-| Cmd | Formato | Comando |
-|-----|---------|---------|
-| `0x04` | `[0x04 0x01 act]` | `music play/pause/next/prev` |
-| `0x08` | `[0x08 0x03 L R 0x00]` | `volume L R` |
-| `0x09` | `[0x09 0x01\|0x02]` | `game on/off` |
-| `0x17` | `[0x17 0x03 mode subSence noiseValue]` | ANC avançado (GATT fallback) |
-| `0x0C` | `[0x0C 0x01\|0x00\|0x03\|0x04]` | `anc on/off/out/trans` |
-| `0x23` | `[0x23 0x01\|0x00]` | `ldac on/off` |
-| `0x20` | `[0x20 ...]` | EQ multi-banda (pendente) |
-| `0xFE` | `[0xFE 0x01 cmdID]` | REQUESTDATA — leitura de status |
-
-### UUIDs GATT identificados
-- Service: `0000A001-0000-1000-8000-00805f9b34fb`
-- Write Char: `0000ae00-0000-1000-8000-00805F9B34FB`
-- CCCD/Notify: `00002902-0000-1000-8000-00805f9b34fb`
-- Jieli RCSP (v689+): `e49a25e0` / `e49a28e1`
-- Custom various: 5f78df94, 9d84b9a3, 6c53db25, etc.
-
-## Pending / To-Do
-
-### Alta prioridade
-1. **Validar comandos GATT** — testar escrita nos UUIDs `0000ae00`/`0000A001` via `gatttool` ou `bletool` quando SPP não disponível
-2. **Implementar controle EQ** — CMDIDs 0x20/0x22/0x46/0x47 (presets + custom 10 bandas)
-3. **ANC avançado 0x17** — validar `mode + subSence + noiseValue` no hardware real
-4. **Leitura de respostas** — implementar canal RX no SPP (atualmente só TX)
-5. **TUI/GUI** — criar interface front-end para o CLI Bun existente
-
-### Média prioridade
-6. **KEYFUN (0x2B)** — mapear funções dos botões físicos do fone
-7. **Bateria pela GATT** — usar char `00002a06` em vez de `bluetoothctl`
-8. **CMDIDs pendentes** — `0x06`, `0x0A`, `0x11`, `0x1E`, `0x1F`, `0x32`, `0x3A`, `0x3B`, `0x3D`, `0x3E`, `0x3F`, `0x43`, `0x45`, `0xFE` (não mapeados completamente)
-
-### Baixa prioridade
-9. **Perfil EasyEffects** — criar perfil DSP usando `~/.config/easyeffects/` sem mexer no firmware
-10. **SPACE_AUDIO / ENV_ADAPTATION / INEAR_SENSITIVITY** — comandos ainda não mapeados completamente
-11. **TWS_ENABLE / LED_SWITCH / LED_EFFECT** — testar configs extras
-12. **Diferenças entre builds 682/689/715** — validar quais mudanças de protocolo são relevantes para o Linux
-
-## Ferramentas e Habilidades Disponíveis
-- `bin/qcy-spp-raw` — C sender via RFCOMM (compilado, testado)
-- `bin/qcy-ctl` — wrapper bash delegando para spp-raw
-- `src/cli/ble.ts` — CLI Bun TypeScript, delegando automaticamente para `qcy-ctl`
-- `scripts/qcy-install-mic-setup.sh` — setup WirePlumber/OpenWhispr/BrowserOS
-- `scripts/qcy-mic-diagnose.sh` — diagnóstico de mic
-- `context7` — para documentação de bibliotecas externas
-- `firecrawl` — para busca/web scraping quando necessário
-- `tavily` — busca web para validações externas
-
-## Regras de Contribuição / Development
-- **CLI first, Bun first** — todo novo código deve ser CLI-first; prefira Bun/TypeScript quando possível
-- **Minúsculas** — arquivos e comandos em Linux são case-sensitive
-- **Autonomia total** — o agente DevSan opera sem pedir permissão
-- **tmux é rei** — use tmux para sessões (mt, dev, sys)
-- **Commit messages** — seguir padrão do repo: `feat/fix/docs/refactor/test/chore: descrição curta`
-- **Branch** — main é a branch ativa; features new podem ser feitas em branches temporárias
-- **Push** — confirmar que `git status` está limpo (ou apenas `easyeffects_source` untracked) antes de push
-- **Teste** — `bun test` executa testes; mas sem testes automatizados para hardware BLE, validação é manual
-
-## Próximos Passos (Roadmap)
-1. Commit da documentação QCY-H3S-PROTOCOL-COMPLETO.md
-2. Atualizar ESTADO_ATUAL.md com status atual (08/2026)
-3. Validar 2-3 comandos GATT via `bluetoothctl` + `gatttool` fallback
-4. Adicionar suporte EQ ao `qcy-ctl` ou wrapper Bun
-5. Criar TUI minimalista (ncurses/bun) para controle rápido
-6. Documentar diferenças protocolo build 682→689→715
-7. Post-mortem: o que funcionou, o que não, próximos 3 meses
+- Unificação dos repos + reorganização completa + correções do núcleo.
+- 19 testes passam sem hardware; `qcy doctor` ok; nenhum comando BLE enviado
+  ao H3S (respeitando "não mexa nele ainda").
+- Web pesquisa do chip (JL7018F datasheet V1.6/V1.1), manual QCY, relato H3
+  (Reddit), Quarkslab (auth), jl-uboot-tool, ElectronicCats, Quicky.
+- REA/Ghidra decompilou o `qcy-spp-raw` antigo e confirmou o problema.

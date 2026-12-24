@@ -1,118 +1,96 @@
-# QCY Toolkit — Linux + Windows (QCY H3S e compatíveis)
+# QCY H3S — núcleo de controle e diagnóstico (Linux + Windows)
 
-Ferramentas para tirar o máximo de fones QCY (H3S testado) **sem depender do app Android**.
+Repo único (fusão de `qcy-toolkit` + `qcy-h3s-windows`, 24/12/2026) com tudo o
+que sabemos e usamos no **QCY H3S** (e compatíveis JieLi RCSP):
 
-**Status (2026-10-25):** ✅ **LDAC 990 kbps no Windows 11** ([docs/WINDOWS-LDAC.md](./docs/WINDOWS-LDAC.md)) · ✅ **Mic OpenWhispr + BrowserOS** (A2DP música + HFP ao gravar) · ✅ **Protocolo completo documentado** (72 Cmd IDs, 25 UUIDs, 2 rotas de transporte) · ⚠️ **SPP no Windows não conecta** (controle real é RCSP/GATT)
+- **Controle do fone** via **BLE RCSP/JieLi** (ANC 8 modos, EQ 10 bandas com
+  read-back, game mode, bateria, mapa de botões, LDAC/multipoint com trava):
+  `qcy_h3s/` (Python + bleak, Linux e Windows), CLI `bin/qcy`, servidor MCP
+  `mcp_server.py`, app desktop PySide6 em `apps/windows/`.
+- **Linux/Arch**: áudio/mic do H3S com dongle Barrot `33fa:0012` —
+  `btusb 0.8-barrot8` persistente, WirePlumber (`enable-msbc=false`),
+  `qcy-volume-sync`, scripts de diagnóstico (`linux/`, `tools/linux/`).
+- **Engenharia reversa e documentação**: protocolo RCSP, limites do firmware,
+  comandos destrutivos, firmware/UFW, chip JL7018F6, histórico de erros e
+  lições (`docs/`, `analysis/`).
 
-**Protocolo (engenharia reversa):** [analysis/QCY-H3S-PROTOCOL-COMPLETO.md](./analysis/QCY-H3S-PROTOCOL-COMPLETO.md) — capturado de 3 versões do APK oficial (682/689/715).
+> **Aviso de segurança:** o H3S pode travar (LED vermelho/estado de carga,
+> botões mortos, comandos ignorados) depois de rajadas de escritas BLE ou
+> comandos durante reinício. Toda escrita passa pelo `WriteGuard`: ≥1,5 s entre
+> escritas, quarentena 8–15 s após destrutivo, bloqueio com `QCY_READ_ONLY=1`.
+> Leia `docs/COMANDOS-DESTRUTIVOS.md` e `docs/FALHA-TRAVAMENTO.md` antes de usar
+> `ldac`, `multipoint` ou reset.
 
-Microfone / voz: [docs/MIC-SETUP-FINAL.md](./docs/MIC-SETUP-FINAL.md) — `./scripts/qcy-install-mic-setup.sh`
-
-Windows / qualidade máxima: [docs/WINDOWS-LDAC.md](./docs/WINDOWS-LDAC.md) — LDAC 990 kbps / 96 kHz / 24-bit via Alternative A2DP Driver.
-
-Firmware (o que dá / o que não dá): [docs/FIRMWARE-JL7018.md](./docs/FIRMWARE-JL7018.md) — SoC JieLi JL7018F6, OTA RCSP, container `.UFW` e onde estão os bloqueios reais. Formatos binários (JLFS, `.ufw`/`.bfu`, chipkey, UBOOT): [docs/FIRMWARE-FORMATOS.md](./docs/FIRMWARE-FORMATOS.md).
-
-- GATT vendor (0000a001/00001001) **não é exposto** pelo BlueZ neste dispositivo.
-- Todo o controle real acontece por **SPP/RFCOMM** (UUID 00001101, canal 1).
-- Framing 0xFF idêntico ao que mapeamos do APK oficial + Quicky + Jieli RCSP.
-
----
-
-## Requisitos
-
-- Bluetooth conectado (cabo USB **removido** — o cabo desliga o rádio BT interno do fone).
-- `bluez-libs` instalado (para compilar o sender se necessário).
-- Binário pronto: `bin/qcy-spp-raw` (já compilado e testado).
-
----
-
-## Uso rápido (mais simples)
+## Início rápido (Linux/Windows, sem instalar)
 
 ```bash
-# ANC
-./bin/qcy-ctl anc on
-./bin/qcy-ctl anc trans
-./bin/qcy-ctl anc off
-
-# Game / Low Latency
-./bin/qcy-ctl game on
-./bin/qcy-ctl game off
-
-# Volume
-./bin/qcy-ctl volume 70
-
-# LDAC (cuidado — costuma reiniciar o fone)
-./bin/qcy-ctl ldac off
-
-# Música
-./bin/qcy-ctl music play
-./bin/qcy-ctl music next
-
-# Bateria (usa bluetoothctl padrão)
-./bin/qcy-ctl battery
+python3 -m pip install --user bleak      # (Arch: --break-system-packages se pedir)
+./bin/qcy doctor                         # diagnóstico do host Linux; NÃO conecta no fone
+export QCY_H3_BLE_ADDRESS="AA:BB:CC:DD:EE:FF"   # endereço BLE/GATT
+./bin/qcy state                          # leitura completa
+./bin/qcy anc adaptive
+./bin/qcy game on
+./bin/qcy eq get
+./bin/qcy music next
 ```
 
----
-
-## Via Bun / TypeScript (CLI antigo atualizado)
+Destrutivos precisam de confirmação explícita:
 
 ```bash
-bun run src/cli/ble.ts battery
-bun run src/cli/ble.ts anc on
-bun run src/cli/ble.ts latency on
-bun run src/cli/ble.ts volume 60 60
-bun run src/cli/ble.ts music next
+./bin/qcy --confirm SET_LDAC ldac off         # o fone reinicia ~8-12 s
+./bin/qcy --confirm SET_MULTIPOINT multipoint on
 ```
 
-O cliente agora delega automaticamente para o sender SPP que funciona.
-
----
-
-## Como o controle realmente funciona
-
-- `bin/qcy-spp-raw` (C) abre socket RFCOMM direto com BlueZ (`AF_BLUETOOTH`, `BTPROTO_RFCOMM`).
-- Envia pacotes no formato exato que o fone espera:
-  ```
-  0xFF  <body_len>  <cmd>  <param_count>  [params...]
-  ```
-- Comandos principais já mapeados e testados em envio:
-  - `0x0C` — ANC / Transparency (simples)
-  - `0x17` — ANC avançado (modo + subScene + noiseValue)
-  - `0x09` — Low Latency / Game Mode
-  - `0x08` — Volume
-  - `0x23` — LDAC
-  - `0x04` — Music control
-  - etc.
-
----
-
-## Compilando o sender (se precisar)
+Modo somente-leitura e testes:
 
 ```bash
-gcc -o bin/qcy-spp-raw scripts/qcy-spp-raw.c -lbluetooth
+QCY_READ_ONLY=1 ./bin/qcy --read-only state
+python3 -m unittest discover -s tests -v      # 19 testes, sem hardware
 ```
 
----
+No Windows, o app desktop (PySide6) está em `apps/windows/` e o MCP é o mesmo
+`mcp_server.py`. Instalação completa e Linux áudio/kernel: **`docs/INSTALL.md`**.
 
-## Estado atual (resumo técnico)
+## O que funciona (validado)
 
-- Cabo USB = áudio estável (UAC1 + HID). Não mexer.
-- Bluetooth A2DP = funciona normalmente.
-- Controle de features (ANC, Game, Volume, LDAC...) = **funcionando via SPP**.
-- Validação auditiva dos comandos enviados ainda pendente do usuário (ANC realmente muda o ruído? Transparency funciona? Game tem efeito? Volume obedece?).
+| Recurso | Estado |
+|---|---|
+| Controle BLE RCSP (serviço `0000a002`, framing `FE DC BA...EF`) | Validado no Windows; **primeiro teste no Linux ainda pendente** (24/12: decisão de não mexer no fone) |
+| ANC 8 modos / transparência / adaptativo | Comandos validados; semântica fina do `0x17` precisa de teste auditivo (`docs/CHIP-JL7018F.md` §6) |
+| EQ 10 bandas | SET + read-back confirmados (fragmentação por MTU) |
+| Game mode, bateria, versão, mapa de botões | Validados |
+| Mic Linux (HFP CVSD 8 kHz) | `btusb 0.8-barrot8` + WirePlumber; contador `corrupted SCO` é cosmético |
+| Volume A2DP↔HFP | `qcy-volume-sync` (systemd user) |
+| SPP/RFCOMM | **legado/arquivado** (`legacy/bun-spp/`), nunca validado |
 
----
+Estado detalhado da máquina: `docs/ESTADO-ATUAL.md`. Roadmap/TODO:
+`docs/ROADMAP.md`. Índice de toda a documentação: `docs/README.md`. Regras para
+agentes: `AGENTS.md`.
 
-## Próximos passos (após seu feedback)
+## Estrutura
 
-1. Confirmar quais comandos surtem efeito real no hardware.
-2. Treinar ANC avançado (0x17), GameConfig (0x4A), LDAC ON (com aviso), EQ, etc.
-3. Adicionar leitura de respostas/notificações pelo mesmo canal SPP.
-4. Integrar em daemon / TUI / GUI se desejado.
-5. Documentar tudo que foi validado.
+```
+qcy_h3s/        núcleo Python (rcsp, device, safety, cli)
+bin/qcy         CLI
+mcp_server.py   MCP (stdio) com confirm/cooldown/read-only/read-back
+apps/windows/   app PySide6 (v0.1.1-beta) + assets
+tools/windows/  ferramentas de áudio do Windows
+tools/linux/    scripts de mic/áudio/diagnóstico
+linux/          btusb barrot8, wireplumber, modprobe, systemd, udev
+docs/           documentação (índice em docs/README.md)
+analysis/       engenharia reversa e capturas
+legacy/         SPP/Bun antigo e btusb barrot6 histórico
+tests/          testes Python sem hardware
+```
 
----
+## Chip
 
-**Dica importante:** sempre remova o cabo antes de tentar controle. Com o cabo plugado o rádio Bluetooth interno do fone é desativado pelo firmware.
+O H3S usa um **JieLi JL7018F6** (família **JL701N/AC701N**, 2 MB flash, 640 KB
+SRAM, BT 5.4 no datasheet, USB OTG, PMU de carga) — chip **genérico** usado em
+muitos fones; o RCSP é da JieLi, os subcomandos são do firmware QCY. Detalhes,
+fontes e implicações para dump/OTA/autenticação: `docs/CHIP-JL7018F.md`.
 
-Qualquer dúvida ou relatório do que você observou nos comandos enviados: é só falar.
+## Licença
+
+MIT (ver `LICENSE`; incluindo o código original do app Windows). QCY, H3 e H3S
+são marcas dos respectivos titulares; projeto pessoal, sem afiliação oficial.

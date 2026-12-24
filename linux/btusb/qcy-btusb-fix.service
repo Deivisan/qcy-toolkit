@@ -1,0 +1,8 @@
+[Unit]
+Description=Garante btusb 0.8-barrot8 (Barrot/QCY H3S) para o kernel em uso
+ConditionPathExists=/usr/local/bin/qcy-btusb-fix
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/qcy-btusb-fix --reload
+TimeoutStartSec=900

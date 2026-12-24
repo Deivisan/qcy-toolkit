@@ -1,0 +1,9 @@
+[Unit]
+Description=Verifica btusb 0.8-barrot8 apos o boot (rede de seguranca)
+
+[Timer]
+OnBootSec=30s
+Unit=qcy-btusb-fix.service
+
+[Install]
+WantedBy=timers.target

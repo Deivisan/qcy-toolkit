@@ -1,3 +1,12 @@
+> ⚠️ **Atualização 24/12/2026:** o módulo atual é **`0.8-barrot8`** (script
+> `linux/btusb/qcy-btusb-fix`, alt 2 para CVSD 16-bit, kernel
+> `7.3.9-1-cachyos`). Este checklist fala do `0.8-barrot6`/alt 3 (histórico de
+> set/2026). Onde ele disser `barrot6`/altsetting 3, leia `barrot8`/altsetting 2
+> e `journalctl -k -b | grep "SCO altsetting"` deve mostrar **alt 2**,
+> `air_mode=4`, `flag=1`, `sco_mtu=255`. O comando `sudo ./scripts/...` virou
+> `sudo linux/btusb/qcy-btusb-fix --all` (ou `--reload`). `dmesg` continua
+> vazio — use `journalctl -k -b`.
+
 # Checklist pós-reboot — QCY H3S mic
 
 O mic depende de um `btusb` **patcheado e fora da árvore do kernel**. Ele

@@ -1,3 +1,14 @@
+> ⚠️ **Aviso (24/12/2026) — documento histórico/legado.** A tabela de Cmd IDs e o
+> framing `0xFF <len> <cmd> <count> <params>` vêm do **SDK QCY legado** do APK
+> 4.0.7 (builds 682/689/715). O **transporte de controle validado no H3S é
+> JieLi RCSP** (BLE GATT serviço `0000a002`, escrita `00000001`, notify
+> `00000002`, framing `FE DC BA ... EF`, opCode CUSTOM `0xFF` com subcomandos
+> dessa mesma tabela). As afirmações antigas de "SPP/RFCOMM ✅ funcionando"
+> nunca tiveram confirmação auditiva nem leitura de resposta — o binário antigo
+> nem lia RX (ver `analysis/RE-QCY-SPP-RAW.md`). Use este documento como
+> referência dos nomes/IDs, não como prova de transporte. Estado real:
+> `docs/ESTADO-ATUAL.md`, `docs/PROTOCOLO-LEITURAS.md`, `docs/CHIP-JL7018F.md`.
+
 # 🔬 Protocolo QCY H3S — Documentação Completa
 
 **Fonte:** Engenharia reversa dos APKs QCY 4.0.7 (builds **682**, **689**, **715**)

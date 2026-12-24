@@ -1,0 +1,13 @@
+[Unit]
+Description=QCY H3S volume sync (A2DP <-> HFP)
+After=pipewire.service wireplumber.service
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/qcy-volume-sync
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Wrapper: executa a CLI Python do núcleo (qcy_h3s).
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PY="${QCY_PYTHON:-python3}"
+export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
+exec "$PY" -m qcy_h3s "$@"

@@ -1,3 +1,11 @@
+> ⚠️ **24/12/2026 — histórico.** O driver Alternative A2DP (Luculent) 1.8.3.1
+> usado neste documento teve o trial expirado e foi **removido** da máquina
+> Windows em 01/11/2026 (áudio mudo com `Opened=1/Error=0`). O A2DP do Windows
+> voltou ao driver da Microsoft (SBC/AAC). Ver docs/CODECS-WINDOWS.md e
+> docs/QUALIDADE-MAXIMA.md. O LDAC do H3S também depende do dongle (Barrot
+> declara <200 kbps no fabricante do driver) e o fone reinicia ao ligar
+> (`set_ldac` = destrutivo, ver docs/COMANDOS-DESTRUTIVOS.md).
+
 # LDAC no Windows 11 — QCY H3S
 
 **Status: ✅ funcionando (25/10/2026)** — LDAC **990 kbps / 96 kHz / 24-bit**.

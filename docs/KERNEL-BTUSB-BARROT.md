@@ -1,3 +1,31 @@
+> ## ⚠️ ATUALIZAÇÃO 24/12/2026 — o estado mudou desde setembro
+>
+> Este documento foi escrito em set/2026 (kernel `linux-zen 7.2.7`, Arch +
+> COSMIC, `btusb 0.8-barrot6`, alt 3). O estado **atual** (verificado):
+>
+> - Kernel **`7.3.9-1-cachyos`** (Arch Linux), desktop **Umbriel + Noctalia**.
+> - `btusb` em uso: **`0.8-barrot8`** (`/sys/module/btusb/version`), instalado
+>   por `linux/btusb/qcy-btusb-fix` (script da DeiviHome trazido para este
+>   repo) + hook pacman `50-qcy-btusb.hook` + timer de boot
+>   `qcy-btusb-fix.timer`. `force_scofix=0`, `enable_autosuspend=0`.
+> - O barrot8 usa **P3 com alt 2 (17 bytes)** para CVSD **16-bit** (pacote HCI
+>   de 48 B = 24 amostras/3 ms cabe em 3×17=51). A tabela alt 3 (25 B) do
+>   barrot6 **foi substituída** — com o CVSD 16-bit que o H3S negocia, alt 3
+>   quebrava o framing (buzz/corrupted SCO). Log real de 24/12:
+>   `SCO altsetting: 2 (air_mode=4 sco_num=1 voice_setting=0x0000 flag=1 sco_mtu=255)`.
+> - O contador `corrupted SCO packet` **continua aparecendo** no journal e é
+>   cosmético (frames ociosos de 1 ms) — o barrot8 NÃO zera esse contador
+>   (contraria a nota da PC.md). Veredito de mic é por tom/voz, não por contador.
+> - `mSBC` continua desligado de propósito (`enable-msbc=false`) neste dongle
+>   (sem alt 6); HFP = CVSD 8 kHz. O `qcy-volume-sync` (systemd user) mantém
+>   volume A2DP↔HFP e um keeper `parec` durante ligações.
+>
+> O script antigo barrot6 ficou em `legacy/btusb-barrot6/`; use
+> `linux/btusb/qcy-btusb-fix`. O restante do texto abaixo fica como histórico
+> do diagnóstico (P1/P2/P3/P4, erros de medição) e continua válido nas lições.
+>
+> Procedimento para nova máquina/instalação: `linux/btusb/README.md`.
+
 # Microfone do QCY H3S no Linux — a cura do altsetting isocrônico (Barrot/UGREEN)
 
 **Criado:** 25/09/2026 · **Corrigido:** 28/09/2026 (2 rodadas)

@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qcy-h3s"
+version = "0.2.0"
+description = "Núcleo de controle e diagnóstico para QCY H3S (JieLi RCSP/BLE) — Linux e Windows"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = ["bleak>=0.21.0"]
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.0"]
+windows = ["PySide6>=6.6.0"]
+
+[project.scripts]
+qcy = "qcy_h3s.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["qcy_h3s*"]
