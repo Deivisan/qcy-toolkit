@@ -17,12 +17,12 @@ fone nessa sessão). Este arquivo substitui o `ESTADO_ATUAL.md` antigo de
 | Script do módulo | `linux/btusb/qcy-btusb-fix` (instalado em `/usr/local/bin`), hook pacman + timer `qcy-btusb-fix.timer` |
 | modprobe | `/etc/modprobe.d/btusb-barrot-qcy.conf`: `force_scofix=0`, `enable_autosuspend=0` |
 | WirePlumber | `~/.config/wireplumber/wireplumber.conf.d/51-qcy-h3s-bt.conf` (`bluez5.enable-msbc = false`, autoswitch true) + `52-qcy-disable-analog-mic.conf` |
-| H3S clássico | MAC `84:AC:60:05:55:2C` — **Paired/Connected yes**, battery **70%** (via BlueZ) |
+| H3S clássico | MAC `84:AC:60:05:55:2C` — **Paired/Connected yes**; bateria lida 70% (16h) e 60% (17h, em chamada HFP 8 kHz mono) via BlueZ |
 | Fonte default | `bluez_input.84:AC:60:05:55:2C` |
 | Sink default | `bluez_output.84_AC_60_05_55_2C.1` |
 | Firmware | `30 03 00 01 08` (relatado como v1.2.2 em review de nov/2025) |
 | Ultimo SCO log | `SCO altsetting: 2 (air_mode=4 sco_num=1 voice_setting=0x0000 flag=1 sco_mtu=255)` + `corrupted SCO packet` (contador cosmético) |
-| Python | 3.14.10; `mcp` 1.30 instalado; **bleak ainda não instalado no host** (instalar para o CLI BLE) |
+| Python | 3.14.10; `mcp` 1.30 instalado; `bleak` instalado em `--user` em 24/12 (usar no CLI/scripts BLE) |
 
 > O desktop deixou de ser COSMIC (docs de set/2026); é **Umbriel + Noctalia**
 > (ver `~/Projetos/DeiviHome/PC.md`). O kernel também mudou (7.3.9-cachyos).
@@ -54,7 +54,10 @@ fone nessa sessão). Este arquivo substitui o `ESTADO_ATUAL.md` antigo de
 4. **mSBC** — impossível neste dongle (sem alt 6, alt 5=49 B < 72 B); não
    religar `bluez5.enable-msbc`.
 5. **Endereço BLE** — no Windows é diferente do MAC clássico; no Linux ainda
-   não mapeado (usar `QCY_H3_BLE_ADDRESS` ou scan quando for testar).
+   não mapeado. Em 24/12, durante chamada HFP ativa, um scan BLE de 8 s não
+   anunciou o H3S (só apareceu 1 outro dispositivo) — repetir fora de chamada
+   com `tools/linux/qcy-gatt-enum.py` (somente leitura, sem writes) para ver
+   o endereço, os serviços GATT (A002/AE00/FD00). Nada foi conectado.
 6. **`dmesg` vazio** — usar `journalctl -k -b`.
 
 ## Serviços / arquivos instalados

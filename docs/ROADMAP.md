@@ -58,7 +58,9 @@ Legenda: [x] feito/verificado · [ ] aberto · [~] parcial · 🔴 bloqueante ·
 - [x] `get_eq` não inventa bandas ausentes com 0; mapa de botões valida
       múltiplo de 3
 - [x] Docs antigos corrigidos: chip JL7018F6 = família JL701N/AC701N, flash
-      16 Mbit (2 MB), SRAM 640 KB, BT 5.4 (não 6.0), USB OTG
+      16 Mbit (2 MB), SRAM 640 KB, USB OTG; Bluetooth: datasheet JL7018F V1.6
+      (2024) diz 5.4 QDID 222830, datasheets irmãos JL7012F/JL7014F (2025)
+      dizem 6.0 DN Q332415 — ver `CHIP-JL7018F.md` §1.1
 - [x] `force_scofix=1` e P1 do btusb documentados como erros (barrot8 atual)
 - [x] `dmesg` vazio / `btmon` truncado / `absmax` sem voz / `absmax` como pass
       falso — lições no `TENTATIVAS-SEM-SUCESSO.md`
@@ -70,8 +72,32 @@ Legenda: [x] feito/verificado · [ ] aberto · [~] parcial · 🔴 bloqueante ·
 
 ## Fase 3 — Firmware real (pesquisa) — chip JieLi JL7018F6
 
-- [ ] 🔵 Dump da flash (2 MB) via **UBOOT USB** (jl-uboot-tool / dongle
-      USB_KEY 0x16EF / test points USBDM/USBDP no USB-C) — ver docs/CHIP §5
+- [x] 🔵 Plataforma JieLi AC701N/BR28 estudada a partir de clones (24/12/2026,
+      somente leitura): `jielie`, `jl-uboot-tool` (BR28/AC701N "seems to
+      work"; loader `br28loader.bin` RAM 0x120000 MengLi), `jl-misctools`,
+      `ghidra-jieli` (pi32v2), `Android-JL_OTA`, `fw-Bootloader` (br28),
+      `Quicky`, `web-bluetooth-e87` e o blueprint completo de firmware custom
+      BLE do `ElectronicCats/jieli-ble-badge-research` (AC707N/BR35) —
+      consolidação em `docs/FIRMWARE-JIELI-PLATAFORMA.md`
+- [x] 🔵 SDKs oficiais JL701N/AC701N (BR28) públicos no GitLab da JieLi e
+      clonáveis sem login: `soundbox/novisualization/ac701n_soundbox_sdk`,
+      `JL-Studio/SoundBox/701N/JL701N_SoundBox_1.0.0`,
+      `JL-Studio/Leaudio/701N/jl701n_le_audio_2.0.0` (traz `cpu/br28/`, fonte
+      RCSP/update, board demo, tools de download earphone/ANC, toolchain
+      pi32v2 para Linux); não há SDK de headphone público
+- [x] 🔵 Script read-only de enumeração GATT (`tools/linux/qcy-gatt-enum.py`)
+      para detectar serviços AE00/FD00/A002 — não escreve nem faz handshake
+- [ ] 🔵 Rodar `tools/linux/qcy-gatt-enum.py` com o fone **fora de chamada** e
+      mapear endereço BLE/GATT do H3S (em 24/12, em chamada HFP ativa, o scan
+      BLE de 8 s não anunciou o H3S; nada foi conectado)
+- [ ] 🔵 Validar `fwunpack_newfw.py`/`repack_ufw.py`/`recrypt.py` num `.ufw` de
+      referência da família BR28 (watch DaFit JL701N ou build soundbox) sem
+      tocar no H3S
+- [ ] 🔵 Estudar o SDK público `jl701n_le_audio_2.0.0` (fonte RCSP/update,
+      `earphone/download.bat`, `anc_coeff.bin`) e testar build Linux com a
+      toolchain pi32v2 (`/opt/jieli`)
+- [ ] 🔵 Dump da flash (2 MB) via **UBOOT USB** (jl-uboot-tool `--chip br28` /
+      dongle USB_KEY 0x16EF / pads USBDM/USBDP no USB-C) — ver docs/CHIP §5
 - [ ] 🔵 Sniffar OTA do app oficial QCY (auth E1 hardcoded; Quarkslab)
 - [ ] 🔵 Analisar UFW (uboot/app/VM/flash DB) e mapear campos de NVRAM
       (ANC, EQ, volume, sleep, LED, energia)

@@ -25,8 +25,14 @@ Specs do chip que o 爱集微 publica e que importam para engenharia reversa:
 | Transdutores | 4 (40 mm + 13 mm por lado), crossover passivo |
 | Bateria | 750 mAh, 3,8 V |
 
-`JL7018` **não** aparece na lista de chips cobertos pelas ferramentas da
-comunidade (que param em AC690–AC700N). Isso importa para §5.
+O literal `JL7018` não aparece no `chips.yaml`, **mas a família aparece**:
+o JL7018F6 é JL701N/AC701N, e o upstream `kagaimiq/jl-uboot-tool` lista
+**BR28 / AC701N como "seems to work"**; o `jl-misctools` declara cobrir
+AC7xxx/new-fw. SDKs oficiais do AC701N/JL701N (BR28) também são públicos no
+GitLab da JieLi (confirmado em 24/12/2026 — ver
+[`FIRMWARE-JIELI-PLATAFORMA.md`](./FIRMWARE-JIELI-PLATAFORMA.md) e
+`CHIP-JL7018F.md` §5.1). Isso muda o pessimismo das versões anteriores deste
+doc: as ferramentas de arquivo existem; falta o dump/arquivo do H3S.
 
 ## 2. O que o próprio fone conta (leitura pura, 30/10/2026)
 
@@ -285,7 +291,7 @@ no `isd_config.ini`.
 | `jl-misctools/mkjlfs.py` | montar JLFSv2 (o "sistema de arquivos" da flash) | |
 | `jl-misctools/tonecfgmk.py` | montar `tone.cfg` (os bipes do fone) | não valida codec/bitrate |
 | `jl-misctools/recrypt.py` / `bruteforce.py` / `debank.py` | trocar/recuperar chave SFC e de BANKCB | só famílias antigas validadas |
-| `jl-uboot-tool` | dump/flash cru via **USB UBOOT** | BR36 (AC700N) = "n/a"; JL7018 não listado |
+| `jl-uboot-tool` | dump/flash cru via **USB UBOOT** | tabela upstream: BR28 (AC701N) "seems to work"; BR36 (AC700N) = "n/a". BR28 ainda não testado por nós no H3S |
 | `kagaimiq/jielie` | base de conhecimento das famílias (BR17…BR36) | referência, não opera nada |
 | Toolchain oficial (`fw_add`, `ufw_maker`, `isd_download`) | gerar/gravar `.UFW` oficial | binários só vêm no SDK |
 
@@ -305,7 +311,7 @@ BANKCB, chipkey, protocolo UBOOT, receita de repack) está em
 | flash params | `.../post_build/flash_params/` | `FLASH_WRITE_PROTECT`, `OTP_CFG_SIZE=512` |
 | multi-algoritmo | `.../mass_prod_tools/multi_auth/` | `Authorization_ID`, `.authrun` |
 | RCSP-OTA | `.../WeChat-Mini-Program-OTA/2-ota-sdk/3-jl-rcsp-ota.html` | confirma: `CmdReadFileOffset` devolve `{offset,len}` do flag — **quem define o formato é o fone** |
-| SDKs AC701N | `gitlab.zh-jieli.com/soundbox/novisualization/ac701n_soundbox_sdk` | zip responde 200 **sem login** |
+| SDKs AC701N/JL701N | `gitlab.zh-jieli.com/soundbox/novisualization/ac701n_soundbox_sdk`, `.../JL-Studio/SoundBox/701N/JL701N_SoundBox_1.0.0`, `.../JL-Studio/Leaudio/701N/jl701n_le_audio_2.0.0` | **clone anônimo funciona** (24/12/2026); o de LeAudio 2.0.0 traz `cpu/br28/`, fonte RCSP server, tools de download/earphone e `earphone/download.bat` |
 
 Dois fatos importantes que saíram daí:
 - `AUTH_CODE` existe mas **nasce desligado**. Não sabemos o valor no H3S.

@@ -221,7 +221,7 @@ em nenhuma linha da tabela.
 | flash params (`FLASH_WRITE_PROTECT`, `OTP_CFG_SIZE`) | `doc.zh-jieli.com/Tools/zh-cn/dev_tools/post_build/flash_params/` |
 | multi-algoritmo (`Authorization_ID` 64–999, `.authrun`) | `doc.zh-jieli.com/Tools/zh-cn/mass_prod_tools/multi_auth/` |
 | RCSP-OTA (`CmdReadFileOffset` devolve `{offset,len}` do updateFileFlag) | `doc.zh-jieli.com/SDKWiki/.../3-jl-rcsp-ota.html` |
-| SDKs AC701N completos | `gitlab.zh-jieli.com/soundbox/novisualization/ac701n_soundbox_sdk` (zip responde 200 sem login) |
+| SDKs AC701N/JL701N (BR28) completos | `gitlab.zh-jieli.com/soundbox/novisualization/ac701n_soundbox_sdk`, `gitlab.zh-jieli.com/JL-Studio/SoundBox/701N/JL701N_SoundBox_1.0.0`, `gitlab.zh-jieli.com/JL-Studio/Leaudio/701N/jl701n_le_audio_2.0.0` — **clone anônimo funciona (24/12/2026)**; ver `FIRMWARE-JIELI-PLATAFORMA.md` |
 
 `AUTH_CODE=0` é o **default** no `isd_config.ini` — o campo existe, mas nasce
 desligado.
@@ -250,8 +250,11 @@ on-flash (SFC-scrambled) form". Ou seja: **legível, mas cifrado**.
 5. Recompor o header de flash (`crc_hdr`, e `flash_size`/`block_align` se o
    tamanho mudou) — **não automatizado**.
 6. Recompor o container: `.bfu` via `mkbfu.py --name ...`; `.ufw` **não existe
-   ferramenta** — seria script novo montando `<HHIHHI48s` + `N×0x50`, cifrando
-   com `0xFFFF` e recalculando `crc_lista` sobre a lista decifrada.
+   ferramenta genérica** — o `ElectronicCats/jieli-ble-badge-research` (AC707N/
+   BR35) inclui `tools/ufw-repack/` (`swap_app.py`, `dump2ufw.py`, wrapper
+   `bcaf`) como blueprint; para um `.ufw` do zero, ainda é script novo montando
+   `<HHIHHI48s` + `N×0x50`, cifrando com `0xFFFF` e recalculando `crc_lista`
+   sobre a lista decifrada.
 7. Auto-validar: reabrir o pacote com o próprio unpacker e comparar CRCs.
 8. Gravar (só com hardware): `jluboottool.py "write 0x0 flash.bin" "reset"`.
 
@@ -264,8 +267,11 @@ lixo; (b) CRCs de header não toleram erro; (c) `WRITE_KEY` é irreversível;
 ## 9. O que isso NÃO garante
 
 - Nenhum desses scripts foi rodado num arquivo do H3S — não existe arquivo.
-- `JL7018F6` não está em `chips.yaml` do `jl-uboot-tool`. O paralelo com
-  `AC701N/BR28` ("seems to work") é **inferência**, não fato.
-- O protocolo RCSP OTA não está implementado em nenhuma dessas ferramentas. Elas
-  trabalham com arquivo local e USB. **Como o fone recebe os blocos (`0xE5`) não
-  está coberto por nenhum código aberto** — só pelo SDK oficial e pelo APK.
+- `JL7018F6` (literal) não está em `chips.yaml` do `jl-uboot-tool`; a família
+  **BR28/AC701N** está como "seems to work". Aplicar ao H3S é **inferência**,
+  ainda não testada.
+- O protocolo RCSP OTA agora tem código aberto de referência: o SDK oficial
+  JieLi (fonte `rcsp/` no SDK público do JL701N), o `Jieli-Tech/Android-JL_OTA`
+  e o `qix-ble` do badge research (fluxo `qix rcsp-flash` em AC707N). Nada
+  disso foi validado no H3S; o APK da QCY continua sendo a única referência
+  observada no nosso fone.

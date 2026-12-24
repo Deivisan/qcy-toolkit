@@ -131,6 +131,7 @@ arquivado em `legacy/bun-spp/`. Scripts de sistema em bash; app Windows PySide6.
 
 ```bash
 ./bin/qcy doctor                      # diagnóstico host Linux, NÃO conecta no fone
+python3 tools/linux/qcy-gatt-enum.py  # GATT discovery read-only (sem writes)
 ./bin/qcy scan                        # BLE scan (quando for testar)
 export QCY_H3_BLE_ADDRESS="AA:BB:CC:DD:EE:FF"
 ./bin/qcy state | battery | anc adaptive | game on | eq get | music next
@@ -167,15 +168,28 @@ tools/linux/qcy-mic-transcribe.sh     # veredito de mic por transcrição
 
 ## 7. Chip (resumo; detalhe em `docs/CHIP-JL7018F.md`)
 
-JieLi **JL7018F6** — **genérico** da linha **JL701N/AC701N** (teardown H3S;
-datasheet V1.6). DSP dual-core 32-bit 160 MHz + FPU, 640 KB SRAM, **2 MB** flash
-integrada (sufixo 6 = 16 Mbit), BT 5.4 BR/EDR/BLE (o "BT 6.0" é marketing), USB
-OTG full-speed (pinos USBDM/USBDP 29/30 → USB-C), PMU de carga embutido até
-200 mA, ANC 750 kHz, QFN-40 5×5. RCSP, UFW, autenticação E1, UBOOT/USB download
-são da plataforma JieLi (valem para outros fones); o firmware da QCY define
-subcomandos/limites do H3S. Dump da flash (2 MB) é viável em tese via UBOOT
-USB (`jl-uboot-tool`, USB_KEY 0x16EF) — não tentado. Auth RCSP (Quarkslab/E1,
-chaves hardcoded) é necessária para OTA, **não** para os comandos de controle.
+JieLi **JL7018F6** — **genérico** da linha **JL701N/AC701N (BR28)** (teardown
+H3S; datasheet V1.6). DSP dual-core 32-bit 160 MHz + FPU, 640 KB SRAM,
+**2 MB** flash integrada (sufixo 6 = 16 Mbit), USB OTG full-speed (pinos
+USBDM/USBDP 29/30 → USB-C), PMU de carga até 200 mA, ANC 750 kHz, QFN-40 5×5.
+Bluetooth: datasheet JL7018F V1.6 (ago/2024) diz **5.4** (QDID 222830); datasheets
+irmãos de 2025 (JL7012F V2.2 / JL7014F V1.3) dizem **6.0** (DN Q332415) e a QCY
+anuncia 6.0 — sem datasheet JL7018F 6.0 público: tratar "6.0" como qualificação
+de stack/SDK, não garantia de recursos 6.0 (`docs/CHIP-JL7018F.md` §1.1).
+
+RCSP, UFW, autenticação E1, UBOOT/USB download são da plataforma JieLi (valem
+para outros fones); o firmware da QCY define subcomandos/limites do H3S.
+**SDKs oficiais do AC701N/BR28 são públicos no GitLab da JieLi** (clone anônimo:
+`JL-Studio/Leaudio/701N/jl701n_le_audio_2.0.0` com `cpu/br28`, fonte RCSP,
+`earphone/download.bat`, ANC; `JL-Studio/SoundBox/701N/JL701N_SoundBox_1.0.0`;
+`soundbox/novisualization/ac701n_soundbox_sdk`) e o `jl-uboot-tool` lista
+**BR28 "seems to work"** (loader `br28loader.bin` RAM 0x120000). O
+`ElectronicCats/jieli-ble-badge-research` (AC707N/BR35) é o blueprint validado
+de dump USB → repack `.ufw` → OTA BLE custom (outro chip, mesma arquitetura).
+Detalhes em `docs/FIRMWARE-JIELI-PLATAFORMA.md`. Dump do H3S via UBOOT USB
+(`--chip br28`, USB_KEY 0x16EF) é viável em tese — **não tentado**. Auth RCSP
+(Quarkslab/E1, chaves hardcoded) é necessária para OTA, **não** para os
+comandos de controle. NUNCA usar `WRITE_KEY`/OTP (irreversível).
 
 ## 8. TODO / pendências
 
@@ -195,6 +209,15 @@ YOLO no local; push só com ok.
 - Unificação dos repos + reorganização completa + correções do núcleo.
 - 19 testes passam sem hardware; `qcy doctor` ok; nenhum comando BLE enviado
   ao H3S (respeitando "não mexa nele ainda").
+- 2ª rodada (24/12): pesquisa profunda da plataforma JieLi com clones
+  (jielie, jl-uboot-tool, jl-misctools, ghidra-jieli, badge research,
+  Android-JL_OTA, fw-Bootloader, Quicky, web-bluetooth-e87) + SDKs públicos
+  JL701N/BR28; verificação do "Bluetooth 6.0" (5.4 no datasheet V1.6 de
+  2024; 6.0 nos datasheets 2025 da família; sem datasheet JL7018F 6.0);
+  blueprint de firmware custom BLE (AC707N/BR35) documentado em
+  `docs/FIRMWARE-JIELI-PLATAFORMA.md`; script read-only
+  `tools/linux/qcy-gatt-enum.py`. Durante chamada HFP o scan BLE de 8 s não
+  anunciou o H3S — nenhuma conexão/write foi feita; fone não foi tocado.
 - Web pesquisa do chip (JL7018F datasheet V1.6/V1.1), manual QCY, relato H3
   (Reddit), Quarkslab (auth), jl-uboot-tool, ElectronicCats, Quicky.
 - REA/Ghidra decompilou o `qcy-spp-raw` antigo e confirmou o problema.
