@@ -19,3 +19,10 @@ apks/
 analysis/apktool/
 analysis/original/
 *.png.tmp
+# Capturas privadas (btsnoop, bugreport, screenshots cruas) e dumps de firmware
+captures/
+phone-captures/
+bugreport*.zip
+dump*.bin
+flash*.bin
+*.ufw
