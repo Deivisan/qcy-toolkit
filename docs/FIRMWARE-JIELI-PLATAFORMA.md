@@ -195,6 +195,11 @@ CRC32 (poly `0x104C11DB7`, init `0x26536734`, refletido). É o formato que o
 
 ## 3. Caminhos de dump/flash
 
+> **USB-C do H3S (24/12/2026):** o conector é o USB nativo do JL7018F6
+> (`VID 3654:4A55`, UAC1 + HID, sem MSD/CDC em stock) — log, debug, USB_KEY
+> sem abrir o fone e a questão do "kernel" estão em
+> [`USB-DEBUG-FIRMWARE.md`](./USB-DEBUG-FIRMWARE.md).
+
 ### 3.1 UBOOT USB (MaskROM, "UBOOT1.00")
 
 - **Como entra** (`jl-uboot-tool/docs/how-to-enter-uboot.md`):

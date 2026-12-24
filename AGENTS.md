@@ -99,6 +99,13 @@ Detalhe completo em `docs/ESTADO-ATUAL.md`. O PC é o DeiviHome (Ryzen 7 5700G,
 12. **Não fazer push** (ação externa) nem mexer em repo alheio sem ok do
     Deivi. Chaves/MAC pessoal nunca em output/commit novo (MAC clássico da
     unidade ainda aparece em docs/scripts desta máquina privada).
+12a. **USB-C**: o conector é o USB nativo do JL7018F6 (stock: `3654:4a55`,
+    UAC1+HID; plugar desliga o rádio BT; não expõe MSD/CDC). Nível UBOOT USB
+    é acesso total a flash/RAM via Boot ROM (USB_KEY 0x16EF), com risco de
+    brick se gravar errado. **NUNCA** usar `WRITE_KEY`/`FC12` (OTP
+    irreversível); dump só leitura primeiro, sempre 2× e comparar sha256; não
+    tentar USB_KEY/UBOOT no fone sem ok e sem adaptador validado — ver
+    `docs/USB-DEBUG-FIRMWARE.md`.
 13. **Não mexer no fone conectado sem pedido explícito** ("não mexa nele
     ainda"). Leitura de estado do SO (`bluetoothctl info`, `qcy doctor`) é ok.
 
@@ -132,6 +139,7 @@ arquivado em `legacy/bun-spp/`. Scripts de sistema em bash; app Windows PySide6.
 ```bash
 ./bin/qcy doctor                      # diagnóstico host Linux, NÃO conecta no fone
 python3 tools/linux/qcy-gatt-enum.py  # GATT discovery read-only (sem writes)
+tools/linux/qcy-usb-inspect.sh        # USB sysfs do H3S (read-only; cabo desliga BT)
 ./bin/qcy scan                        # BLE scan (quando for testar)
 export QCY_H3_BLE_ADDRESS="AA:BB:CC:DD:EE:FF"
 ./bin/qcy state | battery | anc adaptive | game on | eq get | music next
@@ -190,6 +198,14 @@ Detalhes em `docs/FIRMWARE-JIELI-PLATAFORMA.md`. Dump do H3S via UBOOT USB
 (`--chip br28`, USB_KEY 0x16EF) é viável em tese — **não tentado**. Auth RCSP
 (Quarkslab/E1, chaves hardcoded) é necessária para OTA, **não** para os
 comandos de controle. NUNCA usar `WRITE_KEY`/OTP (irreversível).
+**USB-C**: é o USB nativo do JL7018F6 (stock `VID 3654:4A55` UAC1+HID, sem
+MSD/CDC; plugar desliga o rádio BT); não dá firmware no modo normal; o Boot ROM
+expõe UBOOT 1.00 via USB_KEY 0x16EF em D+/D- (dongle/Pico + breakout USB-C,
+sem abrir o fone — não testado). Acesso em UBOOT: flash 2 MB R/W, RAM R/W,
+jump/`jlrunner`; BR28 "seems to work". Firmware = RTOS JieLi com libs fechadas
+(`cpu.a`, `btctrler.a`, `btstack.a`…), **não há kernel aberto reescrevível**;
+dá para recompilar app em cima das libs (em tese). Debug/log só via UBOOT ou
+firmware custom — ver `docs/USB-DEBUG-FIRMWARE.md`.
 
 ## 8. TODO / pendências
 
@@ -218,6 +234,14 @@ YOLO no local; push só com ok.
   `docs/FIRMWARE-JIELI-PLATAFORMA.md`; script read-only
   `tools/linux/qcy-gatt-enum.py`. Durante chamada HFP o scan BLE de 8 s não
   anunciou o H3S — nenhuma conexão/write foi feita; fone não foi tocado.
+- 3ª rodada (24/12): nível USB estudado — USB-C é USB nativo do SoC
+  (`3654:4a55` UAC1+HID, sem MSD/CDC em stock, confirmado pelo journal de
+  24/12 07:39); UBOOT 1.00 no Boot ROM acessível por USB_KEY 0x16EF em
+  D+/D- (adaptador USB-C + Pico/dongle, sem abrir); soft-key SCSI existe no
+  SDK mas só com MSD (indisponível em stock); flash/UBOOT via `jl-uboot-tool
+  --chip br28`; firmware é RTOS proprietário com libs fechadas (sem kernel
+  reescrevível); sem BT+USB simultâneo em stock, debug só via UBOOT ou FW
+  custom. Ver `docs/USB-DEBUG-FIRMWARE.md` + `tools/linux/qcy-usb-inspect.sh`.
 - Web pesquisa do chip (JL7018F datasheet V1.6/V1.1), manual QCY, relato H3
   (Reddit), Quarkslab (auth), jl-uboot-tool, ElectronicCats, Quicky.
 - REA/Ghidra decompilou o `qcy-spp-raw` antigo e confirmou o problema.

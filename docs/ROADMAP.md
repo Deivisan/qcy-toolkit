@@ -87,6 +87,26 @@ Legenda: [x] feito/verificado · [ ] aberto · [~] parcial · 🔴 bloqueante ·
       pi32v2 para Linux); não há SDK de headphone público
 - [x] 🔵 Script read-only de enumeração GATT (`tools/linux/qcy-gatt-enum.py`)
       para detectar serviços AE00/FD00/A002 — não escreve nem faz handshake
+- [x] 🔵 Nível USB estudado (24/12/2026): USB-C = USB nativo do SoC
+      (`3654:4a55`, UAC1+HID, sem MSD/CDC em stock); sem acesso a firmware no
+      modo normal; UBOOT 1.00 do Boot ROM acessível via USB_KEY 0x16EF em
+      D+/D- (dongle/Pico + breakout USB-C, sem abrir o fone — não testado) ou
+      soft-key SCSI (só se houver MSD; indisponível no stock); flash 2 MB
+      dumpável/gravável via `jl-uboot-tool --chip br28` (BR28 "seems to work");
+      firmware é RTOS JieLi com libs fechadas (`.a`), sem kernel aberto;
+      debug/log só via UBOOT ou firmware custom — ver `docs/USB-DEBUG-FIRMWARE.md`
+- [x] 🔵 Script read-only `tools/linux/qcy-usb-inspect.sh` (sysfs do USB do
+      H3S: interfaces/drivers; confirma ausência de MSD/CDC)
+- [ ] 🔵 Com o fone fora de chamada: plugar USB-C e rodar
+      `tools/linux/qcy-usb-inspect.sh` para registrar as interfaces reais
+      (UAC1+HID; checar se há MSD/CDC oculto) — plugar desliga o rádio BT
+- [ ] 🔵 Caminho UBOOT sem abrir o fone: montar breakout USB-C + Pico W
+      (USB_KEY 0x16EF) portando o `br35-transporter` do badge para BR28
+      (`br28loader.bin` RAM 0x120000, MengLi) — primeiro testar só leitura
+      (`read` 0x100, depois dump 2 MB 2× e comparar sha256); nunca write nem
+      WRITE_KEY antes de validar dumps
+- [ ] 🔵 Se o dump sair: mapear chipkey/isd_config/partições/dual-bank/flag
+      de OTA no dump SFC e validar `fwunpack_newfw.py`/`recrypt.py`
 - [ ] 🔵 Rodar `tools/linux/qcy-gatt-enum.py` com o fone **fora de chamada** e
       mapear endereço BLE/GATT do H3S (em 24/12, em chamada HFP ativa, o scan
       BLE de 8 s não anunciou o H3S; nada foi conectado)

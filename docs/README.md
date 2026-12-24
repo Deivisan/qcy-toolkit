@@ -28,6 +28,7 @@ mudou; o estado atual é **`ESTADO-ATUAL.md`**.
 
 - [Firmware JL7018 — viabilidade/limites](FIRMWARE-JL7018.md)
 - [Plataforma JieLi AC701N/BR28 — arquitetura, formatos, OTA/auth, SDK e caminhos (24/12/2026)](FIRMWARE-JIELI-PLATAFORMA.md)
+- [USB-C, firmware e debug — UBOOT/USB_KEY, log, kernel reescrevível? (24/12/2026)](USB-DEBUG-FIRMWARE.md)
 - [Formatos binários JieLi (JLFS, UFW, chipkey, UBOOT)](FIRMWARE-FORMATOS.md)
 - [Relatório de pesquisa de firmware](FIRMWARE-RESEARCH-REPORT.md)
 
