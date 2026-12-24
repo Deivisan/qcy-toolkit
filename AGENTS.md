@@ -96,9 +96,11 @@ Detalhe completo em `docs/ESTADO-ATUAL.md`. O PC é o DeiviHome (Ryzen 7 5700G,
     linhas** — não contar eventos com grep simples. **`absmax`/rms não provam
     mic** — validar por tom 1500 Hz (teste acústico diferencial) ou
     transcrição (Whisper, `tools/linux/qcy-mic-transcribe.sh`).
-12. **Não fazer push** (ação externa) nem mexer em repo alheio sem ok do
-    Deivi. Chaves/MAC pessoal nunca em output/commit novo (MAC clássico da
-    unidade ainda aparece em docs/scripts desta máquina privada).
+12. **Push** só com ok do Deivi (exceto quando ele pedir/alterar branches
+    explicitamente). Chaves/MAC/serial nunca em output/commit novo — **o remote
+    `Deivisan/qcy-toolkit` é PÚBLICO** (há MAC antigo em docs/scripts a
+    sanitizar, issue #26). Capturas BLE cruas (`btsnoop`, bugreport) contêm
+    MAC/segredos e **não** vão para o repo; usar `captures/` ignorado.
 12a. **USB-C**: o conector é o USB nativo do JL7018F6 (stock: `3654:4a55`,
     UAC1+HID; plugar desliga o rádio BT; não expõe MSD/CDC). Nível UBOOT USB
     é acesso total a flash/RAM via Boot ROM (USB_KEY 0x16EF), com risco de
@@ -209,10 +211,27 @@ firmware custom — ver `docs/USB-DEBUG-FIRMWARE.md`.
 
 ## 8. TODO / pendências
 
-Em `docs/ROADMAP.md` (atualizado 24/12). Aberto principal: primeiro teste BLE
-ao vivo no Linux (com `bleak` já instalado), validar semântica auditiva do
-ANC, dump de firmware via UBOOT, investigar lockup de energia com dados
-limpos, UI LDAC/multipoint + reconexão no app Windows.
+Mapa técnico em `docs/ROADMAP.md` (atualizado 24/12) e **issues #1–#27 no
+GitHub** (lista no fim do ROADMAP). Aberto principal: primeiro teste BLE ao
+vivo no Linux (#1), endereço/GATT via Android/Linux (#2/#3), dump de firmware
+via UBOOT USB (#8), semântica auditiva do ANC (#12), lockup de energia (#15),
+UI LDAC/multipoint + reconexão no app Windows (#20–#22), sanitização do repo
+público (#26).
+
+### Branch `android-test` — laboratório no Poco X7 Pro (24/12)
+
+- Branch **exclusiva para clonar no celular** (Termux + QCY Audio + nRF
+  Connect) e validar capturas; documentação completa em
+  `docs/ANDROID-LAB.md` **dessa branch** (link:
+  <https://github.com/Deivisan/qcy-toolkit/blob/android-test/docs/ANDROID-LAB.md>).
+- O que fazer lá: HCI snoop log (`btsnoop_hci.log`), nRF Connect (scan +
+  services, somente leitura), screenshots do app QCY; rodar
+  `tools/android/qcy-btsnoop-extract.sh` + `qcy-btsnoop-analyze.py`; commitar
+  só achados sanitizados (capturas cruas ficam em `captures/`, ignorado).
+- Fluxo: clonar `android-test` no celular → capturar/analisar → push na
+  `android-test` (ou copiar achados para o PC) → no PC revisar/mergear na
+  `main` depois de validar. Não começar teste em chamada nem com o fone em uso.
+- Issues relacionadas: #2, #3, #4, #11, #12, #26.
 
 ## 9. Regras de commit
 
